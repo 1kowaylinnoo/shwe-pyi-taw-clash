@@ -90,6 +90,32 @@ class GameView(
         typeface = Typeface.DEFAULT_BOLD
     }
 
+    private val sprPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val hitFilter = PorterDuffColorFilter(Color.argb(140, 255, 245, 200), PorterDuff.Mode.SRC_ATOP)
+    private val dstRect = RectF()
+
+    private val buildingSprites: Map<BuildingType, Bitmap> by lazy {
+        mapOf(
+            BuildingType.HALL to BitmapFactory.decodeResource(resources, R.drawable.spr_hall),
+            BuildingType.GOLDMINE to BitmapFactory.decodeResource(resources, R.drawable.spr_goldmine),
+            BuildingType.RICEFIELD to BitmapFactory.decodeResource(resources, R.drawable.spr_ricefield),
+            BuildingType.CANNON to BitmapFactory.decodeResource(resources, R.drawable.spr_cannon),
+            BuildingType.TOWER to BitmapFactory.decodeResource(resources, R.drawable.spr_tower),
+            BuildingType.PAGODA to BitmapFactory.decodeResource(resources, R.drawable.spr_pagoda),
+            BuildingType.WALL to BitmapFactory.decodeResource(resources, R.drawable.spr_wall)
+        )
+    }
+
+    private val troopSprites: Map<TroopType, Bitmap> by lazy {
+        mapOf(
+            TroopType.SWORDSMAN to BitmapFactory.decodeResource(resources, R.drawable.spr_swordsman),
+            TroopType.ARCHER to BitmapFactory.decodeResource(resources, R.drawable.spr_archer),
+            TroopType.NGATETPYA to BitmapFactory.decodeResource(resources, R.drawable.spr_ngatetpya),
+            TroopType.FIRECART to BitmapFactory.decodeResource(resources, R.drawable.spr_firecart),
+            TroopType.ELEPHANT to BitmapFactory.decodeResource(resources, R.drawable.spr_elephant)
+        )
+    }
+
     init {
         holder.addCallback(this)
         isFocusable = true
@@ -578,156 +604,127 @@ class GameView(
     private fun drawBuilding(c: Canvas, b: Building) {
         val (px, py) = gridToScreen(b.gx + 0.5f, b.gy + 0.5f)
         if (b.hp <= 0f) {
-            drawDiamond(c, px, py, tileW * 0.8f, tileH * 0.8f, Color.rgb(62, 42, 26))
+            drawDiamond(c, px, py, tileW * 0.84f, tileH * 0.84f, Color.argb(190, 56, 38, 22))
+            paint.color = Color.rgb(92, 70, 50)
+            c.drawCircle(px - tileW * 0.14f, py - 2f, tileW * 0.08f, paint)
+            c.drawCircle(px + tileW * 0.16f, py + 4f, tileW * 0.06f, paint)
             return
         }
         val selected = mode == "village" && b.id == selectedBuildingId
         if (selected) {
             if (b.type.category == "defense") {
-                strokePaint.color = Color.argb(180, 255, 224, 96)
+                strokePaint.color = Color.argb(195, 255, 224, 96)
                 strokePaint.strokeWidth = 3.5f
-                paint.color = Color.argb(26, 255, 224, 96)
+                paint.color = Color.argb(28, 255, 224, 96)
                 val rx = b.type.range * tileW * 0.72f
                 val ry = b.type.range * tileH * 0.72f
                 c.drawOval(px - rx, py - ry, px + rx, py + ry, paint)
                 c.drawOval(px - rx, py - ry, px + rx, py + ry, strokePaint)
             }
-            drawDiamond(c, px, py, tileW * 1.06f, tileH * 1.06f, Color.argb(65, 255, 224, 90), Color.rgb(255, 224, 90), 4f)
+            drawDiamond(c, px, py, tileW * 1.12f, tileH * 1.12f, Color.argb(72, 255, 224, 90), Color.rgb(255, 224, 90), 4f)
         }
-        val flash = b.hitFlash > 0.1f
-        when (b.type) {
-            BuildingType.HALL -> {
-                drawIsoBox(c, b.gx, b.gy, 0.16f, 0.94f, Color.rgb(235, 206, 152), Color.rgb(156, 108, 60), Color.rgb(112, 72, 36))
-                drawIsoBox(c, b.gx, b.gy, 0.56f, 0.76f,
-                    if (flash) Color.WHITE else Color.rgb(184, 37, 30),
-                    if (flash) Color.WHITE else Color.rgb(138, 27, 22),
-                    if (flash) Color.WHITE else Color.rgb(94, 16, 13))
-                var ry = py - tileW * 0.5f; var rw = tileW * 1.02f
-                repeat(min(5, 3 + (b.level - 1) / 2)) {
-                    val path = Path().apply {
-                        moveTo(px, ry - tileW * 0.25f); lineTo(px - rw / 2f, ry); lineTo(px, ry + rw * 0.2f); lineTo(px + rw / 2f, ry); close()
-                    }
-                    paint.color = Color.rgb(250, 202, 52); c.drawPath(path, paint)
-                    strokePaint.color = Color.rgb(130, 82, 0); strokePaint.strokeWidth = 2f; c.drawPath(path, strokePaint)
-                    ry -= tileW * 0.18f; rw *= 0.72f
-                }
-                strokePaint.color = Color.rgb(255, 240, 165); strokePaint.strokeWidth = 4f
-                c.drawLine(px, ry + 6f, px, ry - tileW * 0.3f, strokePaint)
-                // Fluttering royal flag
-                val wave = sin(animTime * 5f) * 6f
-                paint.color = Color.rgb(218, 46, 36)
-                c.drawPath(Path().apply {
-                    moveTo(px + tileW * 0.32f, py - tileW * 0.65f)
-                    lineTo(px + tileW * 0.52f, py - tileW * 0.6f + wave)
-                    lineTo(px + tileW * 0.32f, py - tileW * 0.5f); close()
-                }, paint)
-            }
-            BuildingType.GOLDMINE -> {
-                drawIsoBox(c, b.gx, b.gy, 0.25f, 0.82f, Color.rgb(122, 87, 51), Color.rgb(92, 60, 34), Color.rgb(66, 40, 20))
-                paint.color = Color.rgb(255, 212, 55)
-                c.drawCircle(px - tileW * 0.08f, py - tileW * 0.24f, tileW * 0.15f, paint)
-                c.drawCircle(px + tileW * 0.1f, py - tileW * 0.22f, tileW * 0.12f, paint)
-                paint.color = Color.rgb(190, 120, 56)
-                c.drawPath(Path().apply {
-                    moveTo(px + tileW * 0.05f, py - tileW * 0.66f)
-                    lineTo(px - tileW * 0.28f, py - tileW * 0.42f)
-                    lineTo(px + tileW * 0.38f, py - tileW * 0.42f); close()
-                }, paint)
-            }
-            BuildingType.RICEFIELD -> {
-                drawDiamond(c, px, py, tileW * 0.9f, tileH * 0.9f, Color.rgb(140, 105, 62))
-                drawDiamond(c, px, py - 2f, tileW * 0.72f, tileH * 0.72f, Color.rgb(112, 190, 68))
-                strokePaint.color = if (b.level >= 2) Color.rgb(255, 210, 65) else Color.rgb(218, 208, 72)
-                strokePaint.strokeWidth = 3.5f
-                for (r in -2..2) {
-                    val sw = sin(animTime * 2.5f + r + b.id) * 4f
-                    c.drawLine(px + r * tileW * 0.11f, py, px + r * tileW * 0.11f + sw, py - tileW * 0.18f, strokePaint)
-                }
-            }
-            BuildingType.CANNON -> {
-                drawIsoBox(c, b.gx, b.gy, 0.28f, 0.76f, Color.rgb(168, 132, 92), Color.rgb(116, 82, 52), Color.rgb(80, 54, 34))
-                c.save()
-                c.translate(px, py - tileW * 0.34f)
-                c.rotate(Math.toDegrees((b.angle + 0.78f).toDouble()).toFloat())
-                val kick = b.recoil * tileW * 0.1f
-                paint.color = Color.rgb(52, 42, 36)
-                c.drawRect(-tileW * 0.1f - kick, -tileW * 0.08f, tileW * 0.28f - kick, tileW * 0.08f, paint)
-                paint.color = Color.rgb(240, 178, 42)
-                c.drawRect(tileW * 0.22f - kick, -tileW * 0.09f, tileW * 0.28f - kick, tileW * 0.09f, paint)
-                c.restore()
-            }
-            BuildingType.TOWER -> {
-                drawIsoBox(c, b.gx, b.gy, 0.72f, 0.56f, Color.rgb(184, 130, 76), Color.rgb(125, 77, 39), Color.rgb(84, 48, 21))
-                paint.color = Color.rgb(206, 56, 44)
-                c.drawPath(Path().apply {
-                    moveTo(px, py - tileW * 1.02f); lineTo(px - tileW * 0.4f, py - tileW * 0.72f)
-                    lineTo(px + tileW * 0.4f, py - tileW * 0.72f); close()
-                }, paint)
-            }
-            BuildingType.PAGODA -> {
-                drawIsoBox(c, b.gx, b.gy, 0.16f, 0.86f, Color.rgb(245, 224, 170), Color.rgb(200, 165, 96), Color.rgb(156, 124, 60))
-                paint.color = Color.argb((42 + sin(animTime * 2.8f + b.id) * 20).toInt(), 255, 224, 96)
-                c.drawCircle(px, py - tileW * 0.55f, tileW * 0.42f, paint)
-                paint.color = Color.rgb(248, 194, 46)
-                c.drawPath(Path().apply {
-                    moveTo(px, py - tileW * 1.28f)
-                    quadTo(px + tileW * 0.14f, py - tileW * 0.48f, px + tileW * 0.32f, py - tileW * 0.18f)
-                    lineTo(px - tileW * 0.32f, py - tileW * 0.18f)
-                    quadTo(px - tileW * 0.14f, py - tileW * 0.48f, px, py - tileW * 1.28f)
-                    close()
-                }, paint)
-            }
-            BuildingType.WALL -> {
-                val cTop = if (b.level >= 3) Color.rgb(218, 166, 82) else Color.rgb(196, 148, 82)
-                val cL = if (b.level >= 3) Color.rgb(168, 46, 34) else Color.rgb(138, 92, 42)
-                val cR = if (b.level >= 3) Color.rgb(112, 27, 19) else Color.rgb(94, 60, 26)
-                drawIsoBox(c, b.gx, b.gy, 0.38f, 0.9f, cTop, cL, cR)
-            }
+
+        // Ground contact shadow
+        paint.color = Color.argb(78, 12, 24, 14)
+        c.drawOval(px - tileW * 0.48f, py - tileH * 0.36f, px + tileW * 0.48f, py + tileH * 0.56f, paint)
+
+        // Shwe Zedi golden pulsing aura
+        if (b.type == BuildingType.PAGODA) {
+            paint.color = Color.argb((46 + sin(animTime * 2.8f + b.id) * 22).toInt(), 255, 224, 96)
+            c.drawCircle(px, py - tileW * 0.62f, tileW * 0.55f, paint)
         }
-        // Collect bubble
+
+        val bmp = buildingSprites[b.type]
+        if (bmp != null) {
+            val scaleMult = when (b.type) {
+                BuildingType.HALL -> 1.48f
+                BuildingType.PAGODA -> 1.38f
+                BuildingType.TOWER -> 1.24f
+                BuildingType.CANNON -> 1.2f
+                BuildingType.GOLDMINE -> 1.2f
+                BuildingType.RICEFIELD -> 1.22f
+                BuildingType.WALL -> 1.02f
+            }
+            val kickScale = 1f + b.recoil * 0.08f
+            val w = tileW * scaleMult * kickScale
+            val h = w * (bmp.height.toFloat() / bmp.width.toFloat().coerceAtLeast(1f))
+            val footY = py + tileH * (if (b.type == BuildingType.WALL) 0.52f else 0.58f)
+            dstRect.set(px - w / 2f, footY - h, px + w / 2f, footY)
+            sprPaint.colorFilter = if (b.hitFlash > 0.1f) hitFilter else null
+            c.drawBitmap(bmp, null, dstRect, sprPaint)
+            sprPaint.colorFilter = null
+        }
+
+        // Level badge in village mode
+        if (mode == "village" && b.level > 1 && b.type != BuildingType.WALL) {
+            val bx = px + tileW * 0.34f
+            val by = py - tileW * 0.58f
+            paint.color = Color.rgb(61, 28, 12); c.drawCircle(bx, by, 17f, paint)
+            strokePaint.color = Color.rgb(245, 184, 46); strokePaint.strokeWidth = 3f; c.drawCircle(bx, by, 17f, strokePaint)
+            textPaint.color = Color.rgb(255, 243, 196); textPaint.textSize = 20f
+            c.drawText("${b.level}", bx, by + 7f, textPaint)
+        }
+
+        // Floating collect bubble
         if (mode == "village" && b.type.category == "resource" && b.stored >= 20f) {
-            val by = py - tileW * 0.8f + sin(animTime * 3.5f + b.id) * 6f
-            paint.color = Color.rgb(255, 246, 224); c.drawCircle(px, by, 22f, paint)
+            val by = py - tileW * 0.92f + sin(animTime * 3.5f + b.id) * 7f
+            paint.color = Color.rgb(255, 246, 224); c.drawCircle(px, by, 24f, paint)
             strokePaint.color = if (b.type == BuildingType.GOLDMINE) Color.rgb(216, 144, 8) else Color.rgb(58, 140, 34)
-            strokePaint.strokeWidth = 3f; c.drawCircle(px, by, 22f, strokePaint)
-            textPaint.textSize = 24f; textPaint.color = Color.BLACK
-            c.drawText(if (b.type == BuildingType.GOLDMINE) "🪙" else "🌾", px, by + 8f, textPaint)
+            strokePaint.strokeWidth = 3.5f; c.drawCircle(px, by, 24f, strokePaint)
+            textPaint.textSize = 25f; textPaint.color = Color.BLACK
+            c.drawText(if (b.type == BuildingType.GOLDMINE) "🪙" else "🌾", px, by + 9f, textPaint)
         }
-        // HP bar
+
+        // HP bar when damaged
         if (b.hp < b.maxHp) {
-            val bw = tileW * 0.68f; val bx = px - bw / 2f; val by = py - tileW * 0.86f
-            paint.color = Color.argb(180, 0, 0, 0); c.drawRect(bx, by, bx + bw, by + 9f, paint)
-            paint.color = Color.rgb(88, 215, 88); c.drawRect(bx, by, bx + bw * (b.hp / b.maxHp).coerceIn(0f, 1f), by + 9f, paint)
+            val bw = tileW * 0.72f; val bx = px - bw / 2f; val by = py - tileW * 1.02f
+            paint.color = Color.argb(195, 0, 0, 0); c.drawRect(bx - 2f, by - 2f, bx + bw + 2f, by + 11f, paint)
+            val ratio = (b.hp / b.maxHp).coerceIn(0f, 1f)
+            paint.color = if (ratio > 0.5f) Color.rgb(88, 215, 88) else if (ratio > 0.25f) Color.rgb(245, 184, 46) else Color.rgb(224, 60, 40)
+            c.drawRect(bx, by, bx + bw * ratio, by + 9f, paint)
         }
     }
 
     private fun drawUnit(c: Canvas, u: TroopUnit) {
         val (px, py) = gridToScreen(u.gx, u.gy)
-        val bob = abs(sin(u.phase)) * 6f
-        val r = if (u.type == TroopType.ELEPHANT) 24f else 15f
-        paint.color = Color.argb(70, 0, 0, 0)
-        c.drawOval(px - r, py - 6f, px + r, py + 8f, paint)
+        val bob = abs(sin(u.phase)) * (if (u.type == TroopType.ELEPHANT) 5f else 8f)
+        val size = tileW * when (u.type) {
+            TroopType.ELEPHANT -> 1.18f
+            TroopType.FIRECART -> 0.92f
+            else -> 0.72f
+        }
+
+        // Shadow
+        paint.color = Color.argb(85, 0, 0, 0)
+        c.drawOval(px - size * 0.36f, py - size * 0.12f, px + size * 0.36f, py + size * 0.16f, paint)
+
+        // U Paw Oo rally golden aura ring
         if (u.buffTimer > 0f) {
             strokePaint.color = Color.rgb(255, 224, 90); strokePaint.strokeWidth = 4f
-            c.drawOval(px - r * 1.35f, py - 10f, px + r * 1.35f, py + 12f, strokePaint)
+            c.drawOval(px - size * 0.48f, py - size * 0.18f, px + size * 0.48f, py + size * 0.22f, strokePaint)
         }
-        val cy = py - r - bob
-        paint.color = if (u.hitFlash > 0.1f) Color.WHITE else when (u.type) {
-            TroopType.SWORDSMAN -> Color.rgb(184, 46, 36)
-            TroopType.ARCHER -> Color.rgb(36, 122, 76)
-            TroopType.NGATETPYA -> Color.rgb(42, 34, 58)
-            TroopType.FIRECART -> Color.rgb(206, 86, 26)
-            TroopType.ELEPHANT -> Color.rgb(112, 108, 102)
+
+        val bmp = troopSprites[u.type]
+        if (bmp != null) {
+            c.save()
+            val lunge = u.swing * 6f * u.facing
+            c.translate(px + lunge, py - bob)
+            if (u.facing < 0f) c.scale(-1f, 1f)
+            val h = size * (bmp.height.toFloat() / bmp.width.toFloat().coerceAtLeast(1f))
+            dstRect.set(-size / 2f, -h + size * 0.12f, size / 2f, size * 0.12f)
+            sprPaint.colorFilter = if (u.hitFlash > 0.1f) hitFilter else null
+            c.drawBitmap(bmp, null, dstRect, sprPaint)
+            sprPaint.colorFilter = null
+            c.restore()
         }
-        c.drawCircle(px, cy, r, paint)
-        if (u.type == TroopType.ELEPHANT) {
-            paint.color = Color.rgb(184, 37, 30)
-            c.drawRect(px - r * 0.55f, cy - r * 0.9f, px + r * 0.55f, cy - r * 0.25f, paint)
-            strokePaint.color = Color.rgb(255, 245, 215); strokePaint.strokeWidth = 4f
-            c.drawLine(px + u.facing * r * 0.7f, cy + 4f, px + u.facing * r * 1.35f, cy + 12f, strokePaint)
-        } else if (u.type == TroopType.SWORDSMAN) {
-            strokePaint.color = Color.WHITE; strokePaint.strokeWidth = 4f
-            c.drawLine(px + u.facing * 8f, cy, px + u.facing * 26f, cy - 22f + u.swing * 20f, strokePaint)
+
+        // Mini HP bar when damaged
+        if (u.hp < u.maxHp) {
+            val bw = max(36f, size * 0.7f); val bx = px - bw / 2f; val by = py - size * 0.95f
+            paint.color = Color.argb(190, 0, 0, 0); c.drawRect(bx, by, bx + bw, by + 7f, paint)
+            val ratio = (u.hp / u.maxHp).coerceIn(0f, 1f)
+            paint.color = if (mode == "defend") Color.rgb(255, 85, 68) else Color.rgb(98, 224, 86)
+            c.drawRect(bx, by, bx + bw * ratio, by + 7f, paint)
         }
     }
 
@@ -849,8 +846,25 @@ class GameView(
             val slotCount = types.size + 1
             val bw = (viewW - 24f) / slotCount
             types.forEachIndexed { i, t ->
-                val bg = if (selectedTroop == t) Color.rgb(235, 178, 38) else Color.rgb(88, 52, 26)
-                drawButton(c, 12f + i * bw + 2f, by, bw - 4f, 108f, bg, "${t.displayName}\n${t.cost}")
+                val bx = 12f + i * bw + 2f
+                val cardW = bw - 4f
+                val isSel = selectedTroop == t
+                val bg = if (isSel) Color.rgb(235, 178, 38) else Color.rgb(72, 42, 22)
+                paint.style = Paint.Style.FILL; paint.color = bg
+                c.drawRoundRect(bx, by, bx + cardW, by + 114f, 20f, 20f, paint)
+                strokePaint.strokeWidth = if (isSel) 5f else 2.5f
+                strokePaint.color = if (isSel) Color.rgb(255, 245, 170) else Color.rgb(212, 162, 62)
+                c.drawRoundRect(bx, by, bx + cardW, by + 114f, 20f, 20f, strokePaint)
+                val tbmp = troopSprites[t]
+                if (tbmp != null) {
+                    val iconS = min(cardW - 14f, 58f)
+                    dstRect.set(bx + (cardW - iconS) / 2f, by + 6f, bx + (cardW + iconS) / 2f, by + 6f + iconS)
+                    c.drawBitmap(tbmp, null, dstRect, sprPaint)
+                }
+                textPaint.color = Color.WHITE; textPaint.textSize = 18f
+                c.drawText(t.displayName, bx + cardW / 2f, by + 84f, textPaint)
+                textPaint.color = Color.rgb(185, 255, 155); textPaint.textSize = 17f
+                c.drawText("🌾${t.cost}", bx + cardW / 2f, by + 106f, textPaint)
             }
             val rBg = if (rallyUsed) Color.DKGRAY else Color.rgb(218, 148, 22)
             drawButton(c, 12f + types.size * bw + 2f, by, bw - 4f, 108f, rBg, "📯 အကြံ\nဦးပေါ်ဦး")
@@ -886,7 +900,13 @@ class GameView(
                 val items = listOf(BuildingType.GOLDMINE, BuildingType.RICEFIELD, BuildingType.CANNON, BuildingType.TOWER, BuildingType.PAGODA, BuildingType.WALL)
                 items.forEachIndexed { i, t ->
                     val y = top + 120f + i * 112f
-                    drawButton(c, left + 28f, y, right - left - 56f, 94f, Color.rgb(94, 52, 28), "${t.displayName}  •  🪙 ${t.cost}")
+                    val bx = left + 28f; val cardW = right - left - 56f
+                    drawButton(c, bx, y, cardW, 94f, Color.rgb(94, 52, 28), "      ${t.displayName}  •  🪙 ${t.cost}")
+                    val sbmp = buildingSprites[t]
+                    if (sbmp != null) {
+                        dstRect.set(bx + 18f, y + 9f, bx + 94f, y + 85f)
+                        c.drawBitmap(sbmp, null, dstRect, sprPaint)
+                    }
                 }
             }
             "camps" -> {
