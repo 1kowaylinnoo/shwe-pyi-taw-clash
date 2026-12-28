@@ -77,7 +77,10 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
                 try { bgmPlayer?.pause() } catch (_: Exception) {}
             } else if (currentBgmRes != 0) {
                 playBgmLocked(currentBgmRes)
+            } else {
+                // no-op
             }
+            Unit
         }
     }
 
@@ -113,6 +116,7 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
                         duckBgmLocked(false)
                         try { it.release() } catch (_: Exception) {}
                         if (voicePlayer === it) voicePlayer = null
+                        Unit
                     }
                 }
                 mp.setOnErrorListener { p, _, _ ->
@@ -120,6 +124,7 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
                         duckBgmLocked(false)
                         try { p.release() } catch (_: Exception) {}
                         if (voicePlayer === p) voicePlayer = null
+                        Unit
                     }
                     true
                 }
