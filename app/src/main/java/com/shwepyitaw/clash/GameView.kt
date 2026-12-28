@@ -98,6 +98,9 @@ class GameView(
         TroopType.FIRECART to 3,
         TroopType.ELEPHANT to 2
     )
+    private val troopLevels = mutableMapOf<TroopType, Int>().apply {
+        TroopType.values().forEach { put(it, 1) }
+    }
     private val battleTroops = mutableMapOf<TroopType, Int>()
 
     private var placingType: BuildingType? = null
@@ -160,6 +163,17 @@ class GameView(
 
     // Floating decorative clouds for atmospheric depth
     private var cloudOffset = 0f
+    private data class DecoProp(val gx: Int, val gy: Int, val kind: Int, val phase: Float)
+    private val meadowDeco: List<DecoProp> = buildList {
+        val rng = Random(108)
+        for (i in 0 until 42) {
+            val gx = rng.nextInt(1, grid - 1)
+            val gy = rng.nextInt(1, grid - 1)
+            if (gx != 8 && gy != 8) {
+                add(DecoProp(gx, gy, rng.nextInt(4), rng.nextFloat() * 6.28f))
+            }
+        }
+    }
 
     private var viewW = 1920f
     private var viewH = 1080f
@@ -213,6 +227,32 @@ class GameView(
     private val icClock by lazy { loadIcon(R.drawable.ic_ui_clock) }
     private val icSettings by lazy { loadIcon(R.drawable.ic_ui_settings) }
     private val icLogoFg by lazy { loadIcon(R.drawable.ic_launcher_foreground) }
+    private val icUpgrade by lazy { loadIcon(R.drawable.ic_ui_upgrade) }
+    private val icEvoSilver by lazy { loadIcon(R.drawable.ic_evo_silver) }
+    private val icEvoGold by lazy { loadIcon(R.drawable.ic_evo_gold) }
+    private val icEvoEmerald by lazy { loadIcon(R.drawable.ic_evo_emerald) }
+    private val icEvoImperial by lazy { loadIcon(R.drawable.ic_evo_imperial) }
+    private val icEvoBanner by lazy { loadIcon(R.drawable.ic_evo_banner) }
+    private val icCompass by lazy { loadIcon(R.drawable.ic_map_compass) }
+    private val icBoat by lazy { loadIcon(R.drawable.ic_map_boat) }
+
+    private fun evoIconForLevel(lv: Int): Drawable? = when {
+        lv >= 5 -> icEvoImperial
+        lv == 4 -> icEvoEmerald
+        lv == 3 -> icEvoGold
+        lv == 2 -> icEvoSilver
+        else -> null
+    }
+
+    private fun tierColor(lv: Int): Int = when {
+        lv >= 5 -> Color.rgb(255, 86, 72)
+        lv == 4 -> Color.rgb(66, 232, 168)
+        lv == 3 -> Color.rgb(255, 214, 66)
+        lv == 2 -> Color.rgb(212, 224, 240)
+        else -> Color.rgb(180, 140, 96)
+    }
+
+    private fun troopUpgradeCost(t: TroopType, lv: Int): Int = 180 + t.cost * 3 * lv
 
     private fun decodeHD(resId: Int): Bitmap {
         val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inScaled = false }
@@ -279,6 +319,7 @@ class GameView(
             campBest = saved.campBest
             claimedMissions.addAll(saved.claimedMissions)
             saved.armyCounts.forEach { (k, v) -> armyCounts[k] = v }
+            saved.troopLevels.forEach { (k, v) -> troopLevels[k] = v }
             villageBuildings.addAll(saved.buildings)
             uid = (villageBuildings.maxOfOrNull { it.id } ?: 0) + 10
         } else {
@@ -301,7 +342,7 @@ class GameView(
     private fun saveProgress() {
         SaveManager.save(
             context, gold, rice, totalStars, trophies, deployedCount,
-            storySeen, campBest, claimedMissions, armyCounts, villageBuildings
+            storySeen, campBest, claimedMissions, armyCounts, troopLevels, villageBuildings
         )
     }
 
@@ -665,7 +706,7 @@ class GameView(
                 } else if (u.timer <= 0f) {
                     u.timer = u.type.attackCd / if (u.buffTimer > 0f) 1.3f else 1f
                     u.swing = 1f
-                    val dmg = u.type.dmg * if (target.type.category == "resource") u.type.resMult else 1f
+                    val dmg = u.type.dmg * (1f + (u.level - 1) * 0.20f) * (if (target.type.category == "resource") u.type.resMult else 1f)
                     when (u.type) {
                         TroopType.ARCHER -> {
                             u.lungeX = -nx * 0.14f; u.lungeY = -ny * 0.14f
@@ -978,7 +1019,20 @@ class GameView(
                 BuildingType.CANNON -> 1.25f; BuildingType.GOLDMINE -> 1.24f; BuildingType.RICEFIELD -> 1.26f
                 BuildingType.WALL -> 1.06f
             }
-            val w = tileW * scaleMult * (1f + b.recoil * 0.08f)
+            val lvGrowth = 1f + (b.level - 1) * 0.055f
+            if (b.level >= 2 && b.type != BuildingType.WALL) {
+                val aCol = tierColor(b.level)
+                val pulse = 1f + sin(animTime * 2.8f + b.id) * 0.06f
+                paint.style = Paint.Style.FILL
+                paint.color = Color.argb(if (b.level >= 4) 68 else 42, Color.red(aCol), Color.green(aCol), Color.blue(aCol))
+                c.drawOval(px - tileW * 0.50f * pulse, py - tileH * 0.34f * pulse, px + tileW * 0.50f * pulse, py + tileH * 0.48f * pulse, paint)
+                if (b.level >= 4) {
+                    strokePaint.color = Color.argb(190, Color.red(aCol), Color.green(aCol), Color.blue(aCol))
+                    strokePaint.strokeWidth = if (b.level >= 5) 4f else 2.8f
+                    c.drawOval(px - tileW * 0.54f * pulse, py - tileH * 0.38f * pulse, px + tileW * 0.54f * pulse, py + tileH * 0.52f * pulse, strokePaint)
+                }
+            }
+            val w = tileW * scaleMult * lvGrowth * (1f + b.recoil * 0.08f)
             val h = w * (bmp.height.toFloat() / bmp.width.toFloat().coerceAtLeast(1f))
             val footY = py + tileH * (if (b.type == BuildingType.WALL) 0.52f else 0.58f)
             dstRect.set(px - w / 2f, footY - h, px + w / 2f, footY)
@@ -986,12 +1040,21 @@ class GameView(
             c.drawBitmap(bmp, null, dstRect, sprPaint)
             sprPaint.colorFilter = null
         }
-        if (mode == "village" && b.level > 1 && b.type != BuildingType.WALL) {
-            val bx = px + tileW * 0.34f; val by = py - tileW * 0.58f
-            paint.color = Color.rgb(61, 28, 12); c.drawCircle(bx, by, 15f, paint)
-            strokePaint.color = Color.rgb(245, 184, 46); strokePaint.strokeWidth = 3f; c.drawCircle(bx, by, 15f, strokePaint)
-            textPaint.color = Color.rgb(255, 243, 196); textPaint.textSize = 18f
-            c.drawText("${b.level}", bx, by + 6f, textPaint)
+        if (b.level >= 2 && b.type != BuildingType.WALL) {
+            val evoIc = evoIconForLevel(b.level)
+            val bx = px + tileW * 0.36f; val by = py - tileW * (0.58f + (b.level - 1) * 0.04f)
+            if (b.level >= 3) {
+                val sway = sin(animTime * 4.2f + b.id) * 4f
+                drawIcon(c, icEvoBanner, px - tileW * 0.34f + sway, py - tileW * 0.72f, 28f + b.level * 2.5f)
+            }
+            if (b.level >= 5) {
+                drawIcon(c, icEvoImperial, px, py - tileW * 1.12f + sin(animTime * 3.0f + b.id) * 3f, 34f)
+            }
+            if (evoIc != null) {
+                drawIcon(c, evoIc, bx, by, 30f + b.level * 2f)
+            }
+            textPaint.color = Color.WHITE; textPaint.textSize = 14f
+            c.drawText("${b.level}", bx, by + 5f, textPaint)
         }
         // Timed production ring OR ready collect bubble using 3D SVG Vector icons
         if (mode == "village" && b.type.category == "resource") {
@@ -1036,7 +1099,7 @@ class GameView(
             TroopType.ELEPHANT -> abs(sin(u.phase)) * marchAmp + u.swing * 8f
             else -> abs(sin(u.phase)) * marchAmp
         }
-        val size = tileW * when (u.type) { TroopType.ELEPHANT -> 1.30f; TroopType.FIRECART -> 1.02f; else -> 0.84f }
+        val size = tileW * (1f + (u.level - 1) * 0.06f) * when (u.type) { TroopType.ELEPHANT -> 1.30f; TroopType.FIRECART -> 1.02f; else -> 0.84f }
         // Ground contact shadow stays anchored to actual position while unit hops/lunges
         paint.style = Paint.Style.FILL
         paint.color = Color.argb(if (u.type == TroopType.HEALER) 56 else 92, 0, 0, 0)
@@ -1049,6 +1112,12 @@ class GameView(
             c.drawOval(sxBase - auraR, syBase - auraR * 0.42f, sxBase + auraR, syBase + auraR * 0.42f, paint)
             strokePaint.color = Color.argb(175, 120, 255, 185); strokePaint.strokeWidth = 2.5f
             c.drawOval(sxBase - auraR, syBase - auraR * 0.42f, sxBase + auraR, syBase + auraR * 0.42f, strokePaint)
+        }
+        if (u.level >= 2) {
+            val tc = tierColor(u.level)
+            strokePaint.color = Color.argb(185, Color.red(tc), Color.green(tc), Color.blue(tc))
+            strokePaint.strokeWidth = if (u.level >= 4) 3.8f else 2.5f
+            c.drawOval(sxBase - size * 0.44f, syBase - size * 0.15f, sxBase + size * 0.44f, syBase + size * 0.19f, strokePaint)
         }
         if (u.buffTimer > 0f) {
             strokePaint.color = Color.rgb(255, 224, 90); strokePaint.strokeWidth = 4f
@@ -1084,6 +1153,9 @@ class GameView(
             c.drawBitmap(bmp, null, dstRect, sprPaint)
             sprPaint.colorFilter = null
             c.restore()
+        }
+        if (u.level >= 2) {
+            drawIcon(c, evoIconForLevel(u.level), px, py - bob - size * 1.06f, 20f + u.level * 1.5f)
         }
         if (u.hp < u.maxHp) {
             val bw = max(32f, size * 0.72f); val bx = px - bw / 2f; val by = py - bob - size * 0.96f
@@ -1231,45 +1303,104 @@ class GameView(
         )
         paint.shader = bgGrad; c.drawRect(0f, 0f, viewW, viewH, paint); paint.shader = null
 
-        // Outer turquoise river moat ring around the lush village plateau
-        val moatPad = 2.6f
+        // === Rich CoC Coastal Island, Animated River Moat & Stepped Cliff ===
+        val moatPad = 3.0f
+        val wave = sin(animTime * 2.2f) * 5f
         val mt = gridToScreen(-moatPad, -moatPad); val mr = gridToScreen(grid + moatPad, -moatPad)
         val mb = gridToScreen(grid + moatPad, grid + moatPad); val ml = gridToScreen(-moatPad, grid + moatPad)
-        strokePaint.color = Color.argb(120, 48, 178, 198); strokePaint.strokeWidth = tileW * 0.9f
+        strokePaint.color = Color.argb(155, 36, 162, 194); strokePaint.strokeWidth = tileW * 1.45f
         c.drawPath(Path().apply { moveTo(mt.first, mt.second); lineTo(mr.first, mr.second); lineTo(mb.first, mb.second); lineTo(ml.first, ml.second); close() }, strokePaint)
-        strokePaint.color = Color.argb(75, 225, 252, 255); strokePaint.strokeWidth = 5f
-        c.drawPath(Path().apply { moveTo(mt.first, mt.second); lineTo(mr.first, mr.second); lineTo(mb.first, mb.second); lineTo(ml.first, ml.second); close() }, strokePaint)
+        // Animated white shoreline foam ripples
+        strokePaint.color = Color.argb(95, 224, 252, 255); strokePaint.strokeWidth = 6f + wave * 0.4f
+        val fPad = 1.55f + sin(animTime * 1.8f) * 0.08f
+        val ft = gridToScreen(-fPad, -fPad); val fr = gridToScreen(grid + fPad, -fPad)
+        val fb = gridToScreen(grid + fPad, grid + fPad); val fl = gridToScreen(-fPad, grid + fPad)
+        c.drawPath(Path().apply { moveTo(ft.first, ft.second); lineTo(fr.first, fr.second); lineTo(fb.first, fb.second); lineTo(fl.first, fl.second); close() }, strokePaint)
 
-        // Sandy shoreline border under grass plateau
-        val sandPad = 0.85f
+        // Warm golden sandy beach shelf under grass plateau
+        val sandPad = 1.05f
         val st = gridToScreen(-sandPad, -sandPad); val sr = gridToScreen(grid + sandPad, -sandPad)
         val sb = gridToScreen(grid + sandPad, grid + sandPad); val sl = gridToScreen(-sandPad, grid + sandPad)
-        paint.style = Paint.Style.FILL; paint.color = Color.rgb(198, 168, 108)
+        paint.style = Paint.Style.FILL; paint.color = Color.rgb(218, 188, 126)
         c.drawPath(Path().apply { moveTo(st.first, st.second); lineTo(sr.first, sr.second); lineTo(sb.first, sb.second); lineTo(sl.first, sl.second); close() }, paint)
 
-        // Earth cliff embankment depth
-        val cliffH = tileW * 0.42f
-        paint.color = Color.rgb(112, 74, 40)
+        // Layered rocky earth cliff embankment depth
+        val cliffH = tileW * 0.50f
+        paint.color = Color.rgb(122, 82, 46)
         c.drawPath(Path().apply { moveTo(sl.first, sl.second); lineTo(sb.first, sb.second); lineTo(sb.first, sb.second + cliffH); lineTo(sl.first, sl.second + cliffH); close() }, paint)
-        paint.color = Color.rgb(82, 52, 26)
+        paint.color = Color.rgb(86, 54, 28)
         c.drawPath(Path().apply { moveTo(sr.first, sr.second); lineTo(sb.first, sb.second); lineTo(sb.first, sb.second + cliffH); lineTo(sr.first, sr.second + cliffH); close() }, paint)
+        // Dark green grass overhang lip
+        strokePaint.color = Color.rgb(66, 134, 46); strokePaint.strokeWidth = 7f
+        c.drawLine(sl.first, sl.second, sb.first, sb.second, strokePaint)
+        c.drawLine(sr.first, sr.second, sb.first, sb.second, strokePaint)
+
+        // CoC wooden harbor pier & gently bobbing Myanmar royal boat (bottom-left shore)
+        val (dockX, dockY) = gridToScreen(4.5f, grid + 1.45f)
+        paint.color = Color.rgb(122, 74, 34)
+        c.drawRoundRect(dockX - 28f, dockY - 14f, dockX + 28f, dockY + 18f, 6f, 6f, paint)
+        strokePaint.color = Color.rgb(66, 36, 14); strokePaint.strokeWidth = 2.5f
+        c.drawLine(dockX - 24f, dockY - 4f, dockX + 24f, dockY - 4f, strokePaint)
+        c.drawLine(dockX - 24f, dockY + 6f, dockX + 24f, dockY + 6f, strokePaint)
+        drawIcon(c, icBoat, dockX - 38f, dockY + 26f + sin(animTime * 2.1f) * 4f, tileW * 1.15f)
 
         lotuses.filter { it.gx + it.gy < grid }.forEach { drawLotus(c, it) }
 
-        // Soft organic CoC grass clearing (no harsh wireframe grid lines!)
+        // Authentic CoC lush checkerboard meadow with cobblestone royal crossroads & central plaza
         for (gy in 0 until grid) {
             for (gx in 0 until grid) {
                 val (px, py) = gridToScreen(gx + 0.5f, gy + 0.5f)
                 val even = (gx + gy) % 2 == 0
                 val isEdge = gx == 0 || gy == 0 || gx == grid - 1 || gy == grid - 1
-                val isPath = (gx == 8 || gy == 8) && gx in 2..15 && gy in 2..15
+                val isPlaza = gx in 7..9 && gy in 7..9
+                val isPath = (gx == 8 || gy == 8) && gx in 1..16 && gy in 1..16
                 val fill = when {
-                    isEdge -> if (even) Color.rgb(82, 152, 58) else Color.rgb(74, 142, 52)
-                    isPath -> if (even) Color.rgb(212, 182, 122) else Color.rgb(198, 166, 108)
-                    else -> if (even) Color.rgb(114, 188, 74) else Color.rgb(104, 176, 66)
+                    isPlaza -> if (even) Color.rgb(222, 198, 144) else Color.rgb(206, 180, 126)
+                    isEdge -> if (even) Color.rgb(74, 148, 52) else Color.rgb(66, 136, 46)
+                    isPath -> if (even) Color.rgb(212, 184, 128) else Color.rgb(198, 168, 110)
+                    else -> if (even) Color.rgb(118, 194, 72) else Color.rgb(104, 178, 62)
                 }
-                drawDiamond(c, px, py, tileW + 1f, tileH + 1f, fill, null, 0f)
+                val showGrid = placingType != null || movingBuildingId != null
+                val stroke = if (showGrid) Color.argb(65, 255, 255, 255) else null
+                drawDiamond(c, px, py, tileW + 1f, tileH + 1f, fill, stroke, 1.2f)
             }
+        }
+        // Decorative grass tufts, stepping pebbles & sunlit wildflowers on empty meadow tiles
+        val occupied = activeBuildings().map { it.gx to it.gy }.toSet()
+        meadowDeco.forEach { d ->
+            if ((d.gx to d.gy) !in occupied) {
+                val (dx, dy) = gridToScreen(d.gx + 0.5f, d.gy + 0.5f)
+                when (d.kind) {
+                    0 -> { // Wildflower cluster
+                        paint.color = Color.rgb(255, 232, 92); c.drawCircle(dx - 5f, dy, 3.2f, paint)
+                        paint.color = Color.rgb(255, 168, 200); c.drawCircle(dx + 5f, dy - 2f, 2.8f, paint)
+                        paint.color = Color.WHITE; c.drawCircle(dx, dy + 4f, 2.4f, paint)
+                    }
+                    1 -> { // Grass tuft blades
+                        strokePaint.color = Color.rgb(66, 138, 42); strokePaint.strokeWidth = 2.2f
+                        c.drawLine(dx, dy + 4f, dx - 5f, dy - 4f, strokePaint)
+                        c.drawLine(dx, dy + 4f, dx + 5f, dy - 5f, strokePaint)
+                    }
+                    2 -> { // Stepping stones
+                        paint.color = Color.argb(130, 180, 172, 152)
+                        c.drawOval(dx - 8f, dy - 3f, dx + 8f, dy + 4f, paint)
+                    }
+                    else -> { // Soft clover
+                        paint.color = Color.rgb(86, 162, 52)
+                        c.drawCircle(dx - 3f, dy, 3.5f, paint)
+                        c.drawCircle(dx + 3f, dy, 3.5f, paint)
+                    }
+                }
+            }
+        }
+        // Warm glowing fortress corner torches
+        val torchSpots = listOf(2.5f to 2.5f, 15.5f to 2.5f, 2.5f to 15.5f, 15.5f to 15.5f)
+        torchSpots.forEachIndexed { idx, (tx, ty) ->
+            val (px, py) = gridToScreen(tx, ty)
+            val flick = 1f + sin(animTime * 8f + idx * 1.7f) * 0.18f
+            paint.color = Color.rgb(78, 44, 22); c.drawRect(px - 3f, py - 18f, px + 3f, py + 2f, paint)
+            paint.color = Color.argb(85, 255, 168, 42); c.drawCircle(px, py - 20f, 18f * flick, paint)
+            paint.color = Color.rgb(255, 214, 72); c.drawCircle(px, py - 20f, 6.5f * flick, paint)
         }
 
         // Red no-deploy perimeter ring in scout/battle mode
@@ -1594,6 +1725,17 @@ class GameView(
                 c.drawRoundRect(mx0, my0, mx1, my1, 24f, 24f, paint)
                 strokePaint.color = Color.rgb(122, 74, 24); strokePaint.strokeWidth = 4f
                 c.drawRoundRect(mx0, my0, mx1, my1, 24f, 24f, strokePaint)
+                // Distant misty Himalayan/Shan mountain peaks along the top
+                val peaks = listOf(0.08f, 0.22f, 0.36f, 0.50f, 0.66f, 0.80f, 0.92f)
+                peaks.forEachIndexed { pi, fx ->
+                    val pkx = mx0 + (mx1 - mx0) * fx
+                    val pky = my0 + 18f + (pi % 2) * 14f
+                    val pw = 64f + (pi % 3) * 14f; val ph = 52f + (pi % 2) * 18f
+                    paint.style = Paint.Style.FILL; paint.color = Color.rgb(66, 118, 72)
+                    c.drawPath(Path().apply { moveTo(pkx, pky); lineTo(pkx - pw / 2f, pky + ph); lineTo(pkx + pw / 2f, pky + ph); close() }, paint)
+                    paint.color = Color.argb(140, 232, 244, 236)
+                    c.drawPath(Path().apply { moveTo(pkx, pky); lineTo(pkx - pw * 0.16f, pky + ph * 0.32f); lineTo(pkx + pw * 0.16f, pky + ph * 0.32f); close() }, paint)
+                }
                 // Winding Irrawaddy river
                 val river = Path().apply {
                     moveTo(mx0 + (mx1 - mx0) * 0.18f, my0)
@@ -1645,7 +1787,14 @@ class GameView(
                     textPaint.color = Color.rgb(255, 234, 148); textPaint.textSize = 16f
                     c.drawText("${ch.chapterNo}. ${ch.title}", px, py + 58f, textPaint)
                     drawStars(c, st, 3, px, py + 74f, 16f, 3f)
+                    val campDef = Camps.ALL.getOrNull(i)
+                    if (campDef != null) {
+                        textPaint.color = Color.rgb(255, 224, 118); textPaint.textSize = 13f
+                        c.drawText("G:${campDef.goldLoot} • R:${campDef.riceLoot}", px, py - 48f, textPaint)
+                    }
                 }
+                // Pure SVG Golden Compass Rose in top-right corner of map
+                drawIcon(c, icCompass, mx1 - 44f, my0 + 44f, 64f)
                 drawTextButton(c, mx0, top + 6f, 200f, 44f, Color.rgb(112, 46, 24), "အဖွင့်ဇာတ်", icSoundOn)
             }
             "shop" -> {
@@ -1670,25 +1819,39 @@ class GameView(
                 }
             }
             "army" -> {
-                c.drawText("စစ်တပ်စခန်း (လေ့ကျင့်ရန် တို့ပါ)", viewW / 2f, top + 48f, textPaint)
+                c.drawText("စစ်တပ်စခန်း (လေ့ကျင့် & Level မြှင့်)", viewW / 2f, top + 48f, textPaint)
                 val types = TroopType.values()
                 val colW = (mw - 104f) / types.size
                 types.forEachIndexed { i, t ->
                     val bx = left + 28f + i * (colW + 8f)
-                    val by = top + 96f
+                    val by = top + 84f
                     val cnt = armyCounts[t] ?: 0
-                    paint.style = Paint.Style.FILL; paint.color = Color.rgb(42, 82, 106)
-                    c.drawRoundRect(bx, by, bx + colW, by + 260f, 22f, 22f, paint)
-                    strokePaint.color = Color.rgb(245, 198, 72); strokePaint.strokeWidth = 3f
-                    c.drawRoundRect(bx, by, bx + colW, by + 260f, 22f, 22f, strokePaint)
-                    troopSprites[t]?.let { dstRect.set(bx + colW / 2f - 54f, by + 16f, bx + colW / 2f + 54f, by + 124f); c.drawBitmap(it, null, dstRect, sprPaint) }
-                    textPaint.color = Color.WHITE; textPaint.textSize = 21f
+                    val lv = troopLevels[t] ?: 1
+                    val upCost = troopUpgradeCost(t, lv)
+                    paint.style = Paint.Style.FILL; paint.color = Color.rgb(34, 68, 92)
+                    c.drawRoundRect(bx, by, bx + colW, by + 262f, 22f, 22f, paint)
+                    strokePaint.color = tierColor(lv); strokePaint.strokeWidth = if (lv >= 3) 4f else 2.8f
+                    c.drawRoundRect(bx, by, bx + colW, by + 262f, 22f, 22f, strokePaint)
+                    val evoIc = evoIconForLevel(lv)
+                    if (evoIc != null) drawIcon(c, evoIc, bx + colW - 22f, by + 24f, 30f)
+                    textPaint.color = tierColor(lv); textPaint.textSize = 18f
+                    c.drawText("Lv.$lv", bx + 28f, by + 28f, textPaint)
+                    troopSprites[t]?.let {
+                        val spS = min(colW - 20f, 102f)
+                        dstRect.set(bx + (colW - spS) / 2f, by + 34f, bx + (colW + spS) / 2f, by + 34f + spS)
+                        c.drawBitmap(it, null, dstRect, sprPaint)
+                    }
+                    textPaint.color = Color.WHITE; textPaint.textSize = 19f
                     c.drawText(t.displayName, bx + colW / 2f, by + 162f, textPaint)
-                    textPaint.color = Color.rgb(255, 228, 120); textPaint.textSize = 24f
-                    c.drawText("x$cnt", bx + colW / 2f, by + 196f, textPaint)
-                    drawIcon(c, icRice, bx + colW / 2f - 34f, by + 232f, 24f)
-                    textPaint.color = Color.WHITE; textPaint.textSize = 21f
-                    c.drawText("+1 (${t.cost})", bx + colW / 2f + 16f, by + 238f, textPaint)
+                    textPaint.color = Color.rgb(255, 228, 120); textPaint.textSize = 22f
+                    c.drawText("x$cnt", bx + colW / 2f, by + 194f, textPaint)
+                    drawIcon(c, icRice, bx + colW / 2f - 30f, by + 228f, 22f)
+                    textPaint.color = Color.WHITE; textPaint.textSize = 18f
+                    c.drawText("+1 (${t.cost})", bx + colW / 2f + 16f, by + 234f, textPaint)
+                    // Upgrade Troop Level Button below card
+                    val uBg = if (lv >= 5) Color.DKGRAY else Color.rgb(186, 118, 12)
+                    val uLabel = if (lv >= 5) "MAX" else "↑ $upCost"
+                    drawTextButton(c, bx, by + 274f, colW, 64f, uBg, uLabel, if (lv >= 5) null else icUpgrade)
                 }
             }
             "missions" -> {
@@ -1879,12 +2042,28 @@ class GameView(
                     types.forEachIndexed { i, t ->
                         val bx = left + 28f + i * (colW + 8f)
                         val by = top + 96f
-                        if (x in bx..(bx + colW) && y in by..(by + 260f)) {
+                        val byCard = top + 84f
+                        if (x in bx..(bx + colW) && y in byCard..(byCard + 262f)) {
                             if (rice >= t.cost) {
                                 rice -= t.cost
                                 armyCounts[t] = (armyCounts[t] ?: 0) + 1
                                 SoundSynth.tap(); saveProgress()
                             } else showToast("စပါး မလုံလောက်ပါ")
+                            return true
+                        }
+                        if (x in bx..(bx + colW) && y in (byCard + 274f)..(byCard + 338f)) {
+                            val lv = troopLevels[t] ?: 1
+                            val upCost = troopUpgradeCost(t, lv)
+                            if (lv >= 5) {
+                                showToast("${t.displayName} အမြင့်ဆုံး Lv.5 ရောက်ပြီ")
+                            } else if (gold >= upCost) {
+                                gold -= upCost
+                                troopLevels[t] = lv + 1
+                                SoundSynth.build(); saveProgress()
+                                showToast("${t.displayName} Lv.${lv + 1} သို့ မြှင့်တင်ပြီး!")
+                            } else {
+                                showToast("ရွှေ $upCost လိုအပ်ပါသည်")
+                            }
                             return true
                         }
                     }
@@ -1921,6 +2100,7 @@ class GameView(
                             armyCounts[TroopType.SWORDSMAN] = 10; armyCounts[TroopType.ARCHER] = 8
                             armyCounts[TroopType.NGATETPYA] = 6; armyCounts[TroopType.SPEARMAN] = 5
                             armyCounts[TroopType.HEALER] = 2; armyCounts[TroopType.FIRECART] = 3; armyCounts[TroopType.ELEPHANT] = 2
+                            TroopType.values().forEach { troopLevels[it] = 1 }
                             initDefaultVillage(); saveProgress(); modal = null
                             showToast("ရွာအသစ် ပြန်လည်စတင်ပြီးပါပြီ")
                         }
@@ -2074,7 +2254,9 @@ class GameView(
                 }
                 battleTroops[selectedTroop] = avail - 1
                 deployedCount++
-                units.add(TroopUnit(uid++, selectedTroop, gx.coerceIn(0f, grid.toFloat()), gy.coerceIn(0f, grid.toFloat())))
+                val tLv = troopLevels[selectedTroop] ?: 1
+                val lvHp = selectedTroop.hp * (1f + (tLv - 1) * 0.22f)
+                units.add(TroopUnit(uid++, selectedTroop, gx.coerceIn(0f, grid.toFloat()), gy.coerceIn(0f, grid.toFloat()), hp = lvHp, maxHp = lvHp, level = tLv))
                 burst(gx, gy, Color.YELLOW, 6)
                 when (selectedTroop) {
                     TroopType.ELEPHANT -> { SoundSynth.elephant(); narrate("ဦးပေါ်ဦး", "မဟာဆင်တပ်ကြီး ချီတက်ပြီ!", 3.2f, R.raw.vo_elephant) }

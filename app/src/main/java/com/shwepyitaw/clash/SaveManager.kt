@@ -14,6 +14,7 @@ data class SavedData(
     val campBest: IntArray,
     val claimedMissions: Set<String>,
     val armyCounts: Map<TroopType, Int>,
+    val troopLevels: Map<TroopType, Int>,
     val buildings: List<Building>
 )
 
@@ -33,6 +34,7 @@ object SaveManager {
         campBest: IntArray,
         claimedMissions: Set<String>,
         armyCounts: Map<TroopType, Int>,
+        troopLevels: Map<TroopType, Int>,
         buildings: List<Building>
     ) {
         try {
@@ -52,6 +54,9 @@ object SaveManager {
             val aObj = JSONObject()
             armyCounts.forEach { (k, v) -> aObj.put(k.name, v) }
             obj.put("army", aObj)
+            val lObj = JSONObject()
+            troopLevels.forEach { (k, v) -> lObj.put(k.name, v) }
+            obj.put("troopLevels", lObj)
             val bArr = JSONArray()
             buildings.forEach { b ->
                 val bo = JSONObject()
@@ -100,6 +105,11 @@ object SaveManager {
             TroopType.values().forEach { t ->
                 armyCounts[t] = aObj?.optInt(t.name, defaultArmy[t] ?: 2) ?: (defaultArmy[t] ?: 2)
             }
+            val troopLevels = mutableMapOf<TroopType, Int>()
+            val lObj = obj.optJSONObject("troopLevels")
+            TroopType.values().forEach { t ->
+                troopLevels[t] = (lObj?.optInt(t.name, 1) ?: 1).coerceIn(1, 5)
+            }
             val buildings = mutableListOf<Building>()
             val bArr = obj.optJSONArray("buildings")
             val shift = if (isLegacy) 3 else 0
@@ -133,6 +143,7 @@ object SaveManager {
                 campBest = campBest,
                 claimedMissions = claimed,
                 armyCounts = armyCounts,
+                troopLevels = troopLevels,
                 buildings = buildings
             )
         } catch (_: Exception) {

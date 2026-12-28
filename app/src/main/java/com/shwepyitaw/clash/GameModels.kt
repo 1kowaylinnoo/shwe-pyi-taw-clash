@@ -79,7 +79,8 @@ data class TroopUnit(
     var lungeX: Float = 0f,
     var lungeY: Float = 0f,
     var targetGx: Float = -1f,
-    var targetGy: Float = -1f
+    var targetGy: Float = -1f,
+    var level: Int = 1
 )
 
 data class SlashEffect(
