@@ -13,8 +13,8 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
     private var bgmPlayer: MediaPlayer? = null
     private var currentBgmRes: Int = 0
     var enabled: Boolean = true
-    var bgmEnabled: Boolean = true
-    var voiceEnabled: Boolean = true
+    private var bgmEnabled: Boolean = true
+    private var voiceEnabled: Boolean = true
 
     init {
         try {
