@@ -163,6 +163,25 @@ class GameView(
 
     // Floating decorative clouds for atmospheric depth
     private var cloudOffset = 0f
+    private var goldPop = 0f
+    private var ricePop = 0f
+    private var gemPop = 0f
+    private data class FloatPopup(var gx: Float, var gy: Float, val text: String, val color: Int, var life: Float, val maxLife: Float)
+    private val floatPopups = mutableListOf<FloatPopup>()
+    private data class Villager(
+        var gx: Float, var gy: Float,
+        var tx: Float, var ty: Float,
+        val speed: Float, val phase: Float,
+        val robeColor: Int, var wait: Float = 0f
+    )
+    private val villagers = mutableListOf(
+        Villager(6.5f, 8.5f, 11.5f, 8.5f, 0.72f, 0.0f, Color.rgb(198, 62, 48)),
+        Villager(8.5f, 5.5f, 8.5f, 12.2f, 0.64f, 1.3f, Color.rgb(42, 128, 86)),
+        Villager(10.8f, 8.2f, 6.2f, 8.6f, 0.68f, 2.5f, Color.rgb(218, 162, 34)),
+        Villager(8.2f, 11.2f, 8.8f, 6.0f, 0.60f, 3.7f, Color.rgb(66, 98, 164)),
+        Villager(5.2f, 9.2f, 10.2f, 9.4f, 0.58f, 4.9f, Color.rgb(156, 68, 126)),
+        Villager(12.2f, 8.8f, 7.6f, 11.8f, 0.66f, 5.4f, Color.rgb(228, 118, 38))
+    )
     private data class DecoProp(val gx: Int, val gy: Int, val kind: Int, val phase: Float)
     private val meadowDeco: List<DecoProp> = buildList {
         val rng = Random(108)
@@ -397,6 +416,79 @@ class GameView(
         icon.draw(c)
     }
 
+    private fun drawIconAnimated(
+        c: Canvas, icon: Drawable?, cx: Float, cy: Float, size: Float,
+        scale: Float = 1f, rotDeg: Float = 0f
+    ) {
+        if (icon == null) return
+        c.save()
+        c.translate(cx, cy)
+        if (rotDeg != 0f) c.rotate(rotDeg)
+        if (scale != 1f) c.scale(scale, scale)
+        val half = (size / 2f).toInt()
+        tmpRect.set(-half, -half, half, half)
+        icon.bounds = tmpRect
+        icon.draw(c)
+        c.restore()
+    }
+
+    private fun drawWallConnectors(c: Canvas) {
+        val walls = activeBuildings().filter { it.type == BuildingType.WALL && it.hp > 0f }
+        if (walls.isEmpty()) return
+        val posSet = walls.map { it.gx to it.gy }.toSet()
+        strokePaint.strokeCap = Paint.Cap.ROUND
+        for (w in walls) {
+            val (x1, y1) = gridToScreen(w.gx + 0.5f, w.gy + 0.5f)
+            val adjList = listOf((w.gx + 1) to w.gy, w.gx to (w.gy + 1))
+            for ((nx, ny) in adjList) {
+                if ((nx to ny) in posSet) {
+                    val (x2, y2) = gridToScreen(nx + 0.5f, ny + 0.5f)
+                    val thick = max(10f, tileW * 0.22f)
+                    // Shadow base
+                    strokePaint.color = Color.argb(110, 12, 8, 4)
+                    strokePaint.strokeWidth = thick + 5f
+                    c.drawLine(x1, y1 + 5f, x2, y2 + 5f, strokePaint)
+                    // Timber / gold reinforced CoC wall rail
+                    strokePaint.color = if (w.level >= 3) Color.rgb(186, 134, 48) else Color.rgb(142, 92, 42)
+                    strokePaint.strokeWidth = thick
+                    c.drawLine(x1, y1 - 2f, x2, y2 - 2f, strokePaint)
+                    strokePaint.color = if (w.level >= 3) Color.rgb(248, 214, 108) else Color.rgb(206, 152, 82)
+                    strokePaint.strokeWidth = max(3f, thick * 0.34f)
+                    c.drawLine(x1, y1 - thick * 0.24f, x2, y2 - thick * 0.24f, strokePaint)
+                }
+            }
+        }
+    }
+
+    private fun drawVillager(c: Canvas, v: Villager) {
+        val (px, py) = gridToScreen(v.gx, v.gy)
+        val step = if (v.wait > 0f) 0f else abs(sin(animTime * 8.5f + v.phase)) * 4.5f
+        val sway = if (v.wait > 0f) 0f else sin(animTime * 4.2f + v.phase) * 1.4f
+        val s = max(1f, tileW / 72f)
+        // Shadow
+        paint.style = Paint.Style.FILL
+        paint.color = Color.argb(85, 0, 0, 0)
+        c.drawOval(px - 7f * s, py - 2f * s, px + 7f * s, py + 5f * s, paint)
+        // Longyi robe body
+        paint.color = v.robeColor
+        c.drawRoundRect(px - 5.5f * s + sway, py - 15f * s - step, px + 5.5f * s + sway, py - 1f * s - step, 4f * s, 4f * s, paint)
+        // Head
+        paint.color = Color.rgb(232, 186, 146)
+        c.drawCircle(px + sway, py - 19f * s - step, 4.4f * s, paint)
+        // Traditional conical bamboo hat (khamauk)
+        paint.color = Color.rgb(234, 198, 106)
+        val hat = Path().apply {
+            moveTo(px + sway, py - 27f * s - step)
+            lineTo(px - 8.5f * s + sway, py - 20f * s - step)
+            lineTo(px + 8.5f * s + sway, py - 20f * s - step)
+            close()
+        }
+        c.drawPath(hat, paint)
+        strokePaint.color = Color.rgb(122, 82, 24)
+        strokePaint.strokeWidth = 1.4f
+        c.drawPath(hat, strokePaint)
+    }
+
     private fun drawStars(c: Canvas, count: Int, total: Int, cx: Float, cy: Float, size: Float, gap: Float) {
         val totalW = total * size + (total - 1) * gap
         val startX = cx - totalW / 2f + size / 2f
@@ -594,6 +686,16 @@ class GameView(
         if (toastTimer > 0f) toastTimer -= rawDt
         if (narratorTimer > 0f) narratorTimer -= rawDt
         if (shakeTime > 0f) shakeTime = max(0f, shakeTime - rawDt)
+        if (goldPop > 0f) goldPop = max(0f, goldPop - rawDt * 2.8f)
+        if (ricePop > 0f) ricePop = max(0f, ricePop - rawDt * 2.8f)
+        if (gemPop > 0f) gemPop = max(0f, gemPop - rawDt * 2.8f)
+        val popIter = floatPopups.iterator()
+        while (popIter.hasNext()) {
+            val fp = popIter.next()
+            fp.life -= rawDt
+            fp.gy -= rawDt * 0.45f
+            if (fp.life <= 0f) popIter.remove()
+        }
 
         val dt = if (mode == "battle" || mode == "defend") rawDt * battleSpeed else rawDt
 
@@ -611,6 +713,29 @@ class GameView(
                         val maxStore = 140f + b.level * 90f
                         val ratio = ((45f - b.prodTimer) / 45f).coerceIn(0f, 1f)
                         b.stored = maxStore * ratio
+                    }
+                }
+            }
+            for (v in villagers) {
+                if (v.wait > 0f) {
+                    v.wait -= rawDt
+                } else {
+                    val dx = v.tx - v.gx
+                    val dy = v.ty - v.gy
+                    val d = hypot(dx, dy)
+                    if (d < 0.18f) {
+                        v.wait = 1.2f + Random.nextFloat() * 2.0f
+                        val targetB = villageBuildings.filter { it.type != BuildingType.WALL }.randomOrNull()
+                        if (targetB != null) {
+                            v.tx = (targetB.gx + 0.2f + Random.nextFloat() * 0.8f).coerceIn(2.2f, grid - 2.2f)
+                            v.ty = (targetB.gy + 0.9f + Random.nextFloat() * 0.4f).coerceIn(2.2f, grid - 2.2f)
+                        } else {
+                            v.tx = 5f + Random.nextFloat() * 7f
+                            v.ty = 5f + Random.nextFloat() * 7f
+                        }
+                    } else {
+                        v.gx += (dx / d) * v.speed * rawDt
+                        v.gy += (dy / d) * v.speed * rawDt
                     }
                 }
             }
@@ -1166,7 +1291,11 @@ class GameView(
         }
     }
 
-    private fun drawResourceBar(c: Canvas, rightX: Float, y: Float, w: Float, h: Float, ratio: Float, fillColor: Int, hiColor: Int, icon: Drawable?, valueText: String) {
+    private fun drawResourceBar(
+        c: Canvas, rightX: Float, y: Float, w: Float, h: Float, ratio: Float,
+        fillColor: Int, hiColor: Int, icon: Drawable?, valueText: String,
+        iconScale: Float = 1f
+    ) {
         val leftX = rightX - w
         // Drop shadow
         paint.style = Paint.Style.FILL; paint.color = Color.argb(110, 0, 0, 0)
@@ -1186,11 +1315,15 @@ class GameView(
         c.drawRoundRect(leftX, y, rightX, y + h, h / 2f, h / 2f, strokePaint)
         textPaint.color = Color.WHITE; textPaint.textSize = 22f
         c.drawText(valueText, leftX + w * 0.42f, y + h * 0.68f, textPaint)
-        // Crisp 3D vector icon protruding on the right edge like real CoC!
-        drawIcon(c, icon, rightX - 6f, y + h / 2f, h * 1.18f)
+        // Crisp animated 3D vector icon protruding on the right edge like real CoC!
+        drawIconAnimated(c, icon, rightX - 6f, y + h / 2f, h * 1.18f, iconScale, 0f)
     }
 
-    private fun drawIconButton(c: Canvas, x: Float, y: Float, w: Float, h: Float, bgDark: Int, bgTop: Int, icon: Drawable?, label: String? = null) {
+    private fun drawIconButton(
+        c: Canvas, x: Float, y: Float, w: Float, h: Float, bgDark: Int, bgTop: Int,
+        icon: Drawable?, label: String? = null,
+        iconScale: Float = 1f, iconRotDeg: Float = 0f, badgeCount: Int = 0
+    ) {
         // 3D beveled button shadow
         paint.style = Paint.Style.FILL; paint.color = Color.argb(120, 0, 0, 0)
         c.drawRoundRect(x, y + 5f, x + w, y + h + 5f, 18f, 18f, paint)
@@ -1201,12 +1334,22 @@ class GameView(
         strokePaint.strokeWidth = 3f; strokePaint.color = Color.rgb(255, 224, 120)
         c.drawRoundRect(x, y, x + w, y + h, 18f, 18f, strokePaint)
         if (label == null) {
-            drawIcon(c, icon, x + w / 2f, y + h / 2f, min(w, h) * 0.66f)
+            drawIconAnimated(c, icon, x + w / 2f, y + h / 2f, min(w, h) * 0.66f, iconScale, iconRotDeg)
         } else {
             val iconSize = min(w * 0.56f, h * 0.48f)
-            drawIcon(c, icon, x + w / 2f, y + h * 0.36f, iconSize)
+            drawIconAnimated(c, icon, x + w / 2f, y + h * 0.36f, iconSize, iconScale, iconRotDeg)
             textPaint.color = Color.WHITE; textPaint.textSize = if (w < 110f) 18f else 21f
             c.drawText(label, x + w / 2f, y + h - 14f, textPaint)
+        }
+        if (badgeCount > 0) {
+            val bx = x + w - 8f; val by = y + 8f
+            val bp = 1f + sin(animTime * 6.5f) * 0.1f
+            paint.style = Paint.Style.FILL; paint.color = Color.rgb(220, 38, 38)
+            c.drawCircle(bx, by, 14f * bp, paint)
+            strokePaint.color = Color.WHITE; strokePaint.strokeWidth = 2.2f
+            c.drawCircle(bx, by, 14f * bp, strokePaint)
+            textPaint.color = Color.WHITE; textPaint.textSize = 16f
+            c.drawText("$badgeCount", bx, by + 5.5f, textPaint)
         }
     }
 
@@ -1421,7 +1564,9 @@ class GameView(
         }
 
         forestRing.filter { it.gx + it.gy < grid }.forEach { drawTree(c, it) }
+        drawWallConnectors(c)
         activeBuildings().sortedBy { it.gx + it.gy }.forEach { drawBuilding(c, it) }
+        if (mode == "village") villagers.forEach { drawVillager(c, it) }
         units.forEach { drawUnit(c, it) }
         forestRing.filter { it.gx + it.gy >= grid }.forEach { drawTree(c, it) }
         lotuses.filter { it.gx + it.gy >= grid }.forEach { drawLotus(c, it) }
@@ -1536,6 +1681,15 @@ class GameView(
             c.drawCircle(px, py - pt.z, pt.r, paint)
         }
         paint.alpha = 255
+        floatPopups.forEach { fp ->
+            val (px, py) = gridToScreen(fp.gx, fp.gy)
+            val a = ((fp.life / fp.maxLife) * 255).toInt().coerceIn(0, 255)
+            textPaint.textSize = 24f
+            textPaint.color = Color.argb(a, 20, 12, 6)
+            c.drawText(fp.text, px + 2f, py - 24f + 2f, textPaint)
+            textPaint.color = Color.argb(a, Color.red(fp.color), Color.green(fp.color), Color.blue(fp.color))
+            c.drawText(fp.text, px, py - 24f, textPaint)
+        }
 
         // === Authentic Landscape CoC Top HUD ===
         if (mode == "village") {
@@ -1545,13 +1699,16 @@ class GameView(
             drawIconButton(c, 22f, 76f, 58f, 54f, Color.rgb(66, 38, 18), Color.rgb(104, 62, 30), if (SoundSynth.muted) icSoundOff else icSoundOn)
             drawIconButton(c, 90f, 76f, 58f, 54f, Color.rgb(86, 48, 18), Color.rgb(138, 82, 34), icScroll)
             drawTextButton(c, 158f, 76f, 134f, 54f, Color.rgb(122, 42, 22), "ဇာတ်", icBook)
-            drawIconButton(c, 302f, 76f, 58f, 54f, Color.rgb(54, 58, 72), Color.rgb(92, 102, 128), icSettings)
+            drawIconButton(c, 302f, 76f, 58f, 54f, Color.rgb(54, 58, 72), Color.rgb(92, 102, 128), icSettings, null, 1f, animTime * 18f)
 
-            // Right: Glossy CoC Gold / Rice / Gem progress bars
+            // Right: Glossy CoC Gold / Rice / Gem progress bars with animated vector icon pops
             val barW = min(290f, viewW * 0.24f)
-            drawResourceBar(c, viewW - 26f, 18f, barW, 42f, gold / maxGoldStorage(), Color.rgb(232, 168, 18), Color.rgb(255, 218, 72), icGold, "${gold.toInt()}")
-            drawResourceBar(c, viewW - 26f, 68f, barW, 42f, rice / maxRiceStorage(), Color.rgb(86, 178, 38), Color.rgb(144, 228, 84), icRice, "${rice.toInt()}")
-            drawResourceBar(c, viewW - 26f, 118f, barW * 0.72f, 36f, 1f, Color.rgb(34, 152, 98), Color.rgb(82, 218, 152), icGem, "$gems")
+            val gScale = 1f + sin(animTime * 2.4f) * 0.04f + goldPop * 0.35f
+            val rScale = 1f + sin(animTime * 2.4f + 1.2f) * 0.04f + ricePop * 0.35f
+            val gemScale = 1f + sin(animTime * 2.8f + 2.1f) * 0.05f + gemPop * 0.35f
+            drawResourceBar(c, viewW - 26f, 18f, barW, 42f, gold / maxGoldStorage(), Color.rgb(232, 168, 18), Color.rgb(255, 218, 72), icGold, "${gold.toInt()}", gScale)
+            drawResourceBar(c, viewW - 26f, 68f, barW, 42f, rice / maxRiceStorage(), Color.rgb(86, 178, 38), Color.rgb(144, 228, 84), icRice, "${rice.toInt()}", rScale)
+            drawResourceBar(c, viewW - 26f, 118f, barW * 0.72f, 36f, 1f, Color.rgb(34, 152, 98), Color.rgb(82, 218, 152), icGem, "$gems", gemScale)
         } else {
             val camp = Camps.ALL[currentCampIdx]
             val ch = StoryData.forCamp(currentCampIdx)
@@ -1603,10 +1760,13 @@ class GameView(
 
         // === Authentic Landscape CoC Bottom Dock ===
         if (mode == "village") {
-            drawIconButton(c, 22f, viewH - 122f, 126f, 102f, Color.rgb(156, 26, 20), Color.rgb(218, 48, 36), icAttack, "တိုက်ခိုက်")
+            val atkPulse = 1f + sin(animTime * 3.8f) * 0.08f
+            val readyCount = villageBuildings.count { it.type.category == "resource" && it.prodTimer <= 0f }
+            val colBounce = if (readyCount > 0) 1f + abs(sin(animTime * 4.5f)) * 0.14f else 1f
+            drawIconButton(c, 22f, viewH - 122f, 126f, 102f, Color.rgb(156, 26, 20), Color.rgb(218, 48, 36), icAttack, "တိုက်ခိုက်", atkPulse)
             drawIconButton(c, 160f, viewH - 106f, 112f, 86f, Color.rgb(32, 92, 124), Color.rgb(52, 138, 178), icArmy, "တပ်စု (${armyCounts.values.sum()})")
 
-            drawIconButton(c, viewW - 388f, viewH - 106f, 106f, 86f, Color.rgb(28, 104, 58), Color.rgb(48, 156, 86), icCollect, "စုဆောင်း")
+            drawIconButton(c, viewW - 388f, viewH - 106f, 106f, 86f, Color.rgb(28, 104, 58), Color.rgb(48, 156, 86), icCollect, "စုဆောင်း", colBounce, 0f, readyCount)
             drawIconButton(c, viewW - 270f, viewH - 106f, 106f, 86f, Color.rgb(66, 48, 112), Color.rgb(104, 76, 164), icShield, "ကာကွယ်")
             drawIconButton(c, viewW - 150f, viewH - 122f, 126f, 102f, Color.rgb(178, 112, 12), Color.rgb(240, 172, 28), icShop, "ဆိုင်")
 
@@ -1794,7 +1954,7 @@ class GameView(
                     }
                 }
                 // Pure SVG Golden Compass Rose in top-right corner of map
-                drawIcon(c, icCompass, mx1 - 44f, my0 + 44f, 64f)
+                drawIconAnimated(c, icCompass, mx1 - 44f, my0 + 44f, 64f, 1f + sin(animTime * 2.0f) * 0.03f, sin(animTime * 1.4f) * 9f)
                 drawTextButton(c, mx0, top + 6f, 200f, 44f, Color.rgb(112, 46, 24), "အဖွင့်ဇာတ်", icSoundOn)
             }
             "shop" -> {
@@ -2186,8 +2346,17 @@ class GameView(
                     for (b in villageBuildings) {
                         if (b.type.category == "resource") {
                             if (b.prodTimer <= 0f) {
-                                if (b.type == BuildingType.GOLDMINE) gold = min(maxGoldStorage(), gold + b.stored)
-                                if (b.type == BuildingType.RICEFIELD) rice = min(maxRiceStorage(), rice + b.stored)
+                                val gained = b.stored.toInt()
+                                if (b.type == BuildingType.GOLDMINE) {
+                                    gold = min(maxGoldStorage(), gold + b.stored)
+                                    goldPop = 1f
+                                    floatPopups.add(FloatPopup(b.gx + 0.5f, b.gy + 0.2f, "+$gained", Color.rgb(255, 224, 72), 1.4f, 1.4f))
+                                }
+                                if (b.type == BuildingType.RICEFIELD) {
+                                    rice = min(maxRiceStorage(), rice + b.stored)
+                                    ricePop = 1f
+                                    floatPopups.add(FloatPopup(b.gx + 0.5f, b.gy + 0.2f, "+$gained", Color.rgb(138, 240, 88), 1.4f, 1.4f))
+                                }
                                 sum += b.stored; b.stored = 0f; b.prodTimer = 45f
                             } else {
                                 minWait = min(minWait, b.prodTimer)
