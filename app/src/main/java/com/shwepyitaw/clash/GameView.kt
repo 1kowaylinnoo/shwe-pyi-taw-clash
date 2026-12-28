@@ -46,6 +46,7 @@ class GameView(
     private var storyAfterAction: String = "close" // close | scout
     private var pendingScoutCampIdx = 0
     private var isProloguePlaying = false
+    private var activeStoryClipRes: Int? = null
 
     // Live Narrator Subtitle Banner
     private var narratorSpeaker = ""
@@ -183,25 +184,50 @@ class GameView(
     private val icStarOff by lazy { loadIcon(R.drawable.ic_ui_star_off) }
     private val icHorn by lazy { loadIcon(R.drawable.ic_ui_horn) }
 
+    private fun decodeHD(resId: Int): Bitmap {
+        val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inScaled = false }
+        return BitmapFactory.decodeResource(resources, resId, opts)
+    }
+
+    private val sprTree by lazy { decodeHD(R.drawable.spr_tree) }
+    private val sprRock by lazy { decodeHD(R.drawable.spr_rock) }
+    private val charUpawu by lazy { decodeHD(R.drawable.char_upawu) }
+    private val charNarrator by lazy { decodeHD(R.drawable.char_narrator) }
+
+    private fun portraitForSpeaker(speaker: String): Bitmap = when {
+        speaker.contains("ဦးပေါ်ဦး") -> charUpawu
+        speaker.contains("ငတက်ပြား") -> troopSprites[TroopType.NGATETPYA] ?: charUpawu
+        else -> charNarrator
+    }
+
+    private fun chapterClip(idx: Int): Int = when (idx) {
+        0 -> R.raw.vo_ch1
+        1 -> R.raw.vo_ch2
+        2 -> R.raw.vo_ch3
+        3 -> R.raw.vo_ch4
+        4 -> R.raw.vo_ch5
+        else -> R.raw.vo_ch6
+    }
+
     private val buildingSprites: Map<BuildingType, Bitmap> by lazy {
         mapOf(
-            BuildingType.HALL to BitmapFactory.decodeResource(resources, R.drawable.spr_hall),
-            BuildingType.GOLDMINE to BitmapFactory.decodeResource(resources, R.drawable.spr_goldmine),
-            BuildingType.RICEFIELD to BitmapFactory.decodeResource(resources, R.drawable.spr_ricefield),
-            BuildingType.CANNON to BitmapFactory.decodeResource(resources, R.drawable.spr_cannon),
-            BuildingType.TOWER to BitmapFactory.decodeResource(resources, R.drawable.spr_tower),
-            BuildingType.PAGODA to BitmapFactory.decodeResource(resources, R.drawable.spr_pagoda),
-            BuildingType.WALL to BitmapFactory.decodeResource(resources, R.drawable.spr_wall)
+            BuildingType.HALL to decodeHD(R.drawable.spr_hall),
+            BuildingType.GOLDMINE to decodeHD(R.drawable.spr_goldmine),
+            BuildingType.RICEFIELD to decodeHD(R.drawable.spr_ricefield),
+            BuildingType.CANNON to decodeHD(R.drawable.spr_cannon),
+            BuildingType.TOWER to decodeHD(R.drawable.spr_tower),
+            BuildingType.PAGODA to decodeHD(R.drawable.spr_pagoda),
+            BuildingType.WALL to decodeHD(R.drawable.spr_wall)
         )
     }
 
     private val troopSprites: Map<TroopType, Bitmap> by lazy {
         mapOf(
-            TroopType.SWORDSMAN to BitmapFactory.decodeResource(resources, R.drawable.spr_swordsman),
-            TroopType.ARCHER to BitmapFactory.decodeResource(resources, R.drawable.spr_archer),
-            TroopType.NGATETPYA to BitmapFactory.decodeResource(resources, R.drawable.spr_ngatetpya),
-            TroopType.FIRECART to BitmapFactory.decodeResource(resources, R.drawable.spr_firecart),
-            TroopType.ELEPHANT to BitmapFactory.decodeResource(resources, R.drawable.spr_elephant)
+            TroopType.SWORDSMAN to decodeHD(R.drawable.spr_swordsman),
+            TroopType.ARCHER to decodeHD(R.drawable.spr_archer),
+            TroopType.NGATETPYA to decodeHD(R.drawable.spr_ngatetpya),
+            TroopType.FIRECART to decodeHD(R.drawable.spr_firecart),
+            TroopType.ELEPHANT to decodeHD(R.drawable.spr_elephant)
         )
     }
 
@@ -305,12 +331,9 @@ class GameView(
         storyAfterAction = afterAction
         pendingScoutCampIdx = campIdx
         isProloguePlaying = isPrologue
+        activeStoryClipRes = if (isPrologue) R.raw.vo_prologue else chapterClip(campIdx)
         modal = "story"
-        if (isPrologue) {
-            voice.playClip(R.raw.vo_prologue)
-        } else if (lines.isNotEmpty()) {
-            voice.speakNarrator(lines[0].text, true)
-        }
+        activeStoryClipRes?.let { voice.playClip(it) }
     }
 
     private fun showToast(msg: String) {
@@ -389,6 +412,7 @@ class GameView(
             }
             units.add(TroopUnit(uid++, t, gx, gy, t.hp * 0.85f, t.hp * 0.85f, timer = 0.4f))
         }
+        voice.playBgm(R.raw.bgm_battle)
         SoundSynth.gong()
         narrate("ဦးပေါ်ဦး", "ရန်သူတပ်လှိုင်း ဝင်ရောက်လာပါပြီ အရှင်! ရွှေနန်းတော်ကို ကာကွယ်ကြ။", 5.2f, R.raw.vo_defend_alert)
     }
@@ -398,6 +422,7 @@ class GameView(
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         running = true
+        voice.playBgm(if (mode == "battle" || mode == "defend") R.raw.bgm_battle else R.raw.bgm_village)
         thread = Thread(this)
         thread?.start()
     }
@@ -420,6 +445,7 @@ class GameView(
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         running = false
+        voice.stopBgm()
         try { thread?.join(500) } catch (_: InterruptedException) {}
     }
 
@@ -758,26 +784,21 @@ class GameView(
 
     private fun drawTree(c: Canvas, t: TreeProp) {
         val (px, py) = gridToScreen(t.gx, t.gy)
-        val sway = sin(animTime * 1.15f + t.phase) * 3.5f
-        val s = tileW * 0.68f * t.scale
-        // Ground shadow
+        val isRock = (t.shade == 2 && (t.gx.toInt() + t.gy.toInt()) % 3 == 0)
+        val sway = if (isRock) 0f else sin(animTime * 1.15f + t.phase) * 2.5f
+        val size = tileW * (if (isRock) 1.15f else 1.65f) * t.scale
+        // Soft directional ground shadow
         paint.style = Paint.Style.FILL
-        paint.color = Color.argb(65, 8, 28, 10)
-        c.drawOval(px - s * 0.65f, py - s * 0.16f, px + s * 0.65f, py + s * 0.34f, paint)
-        // Trunk
-        paint.color = Color.rgb(92, 58, 30)
-        c.drawRoundRect(px - s * 0.12f, py - s * 0.45f, px + s * 0.12f, py + s * 0.08f, 4f, 4f, paint)
-        // Layered rounded CoC-style lush canopy
-        val darkC = when (t.shade) { 0 -> Color.rgb(28, 92, 34); 1 -> Color.rgb(34, 104, 38); else -> Color.rgb(24, 82, 42) }
-        val midC = when (t.shade) { 0 -> Color.rgb(52, 138, 46); 1 -> Color.rgb(66, 154, 48); else -> Color.rgb(44, 126, 54) }
-        val hiC = Color.rgb(112, 198, 72)
-        paint.color = darkC
-        c.drawCircle(px + sway - s * 0.28f, py - s * 0.56f, s * 0.42f, paint)
-        c.drawCircle(px + sway + s * 0.28f, py - s * 0.54f, s * 0.40f, paint)
-        paint.color = midC
-        c.drawCircle(px + sway, py - s * 0.72f, s * 0.50f, paint)
-        paint.color = hiC
-        c.drawCircle(px + sway - s * 0.14f, py - s * 0.88f, s * 0.25f, paint)
+        paint.color = Color.argb(72, 6, 22, 8)
+        c.drawOval(px - size * 0.44f, py - size * 0.10f, px + size * 0.48f, py + size * 0.20f, paint)
+        val bmp = if (isRock) sprRock else sprTree
+        c.save()
+        c.translate(px + sway, py)
+        if (t.shade == 1) c.scale(-1f, 1f)
+        dstRect.set(-size / 2f, -size * 0.88f, size / 2f, size * 0.12f)
+        sprPaint.colorFilter = null
+        c.drawBitmap(bmp, null, dstRect, sprPaint)
+        c.restore()
     }
 
     private fun drawLotus(c: Canvas, l: Lotus) {
@@ -812,8 +833,10 @@ class GameView(
             }
             drawDiamond(c, px, py, tileW * 1.12f, tileH * 1.12f, Color.argb(72, 255, 224, 90), Color.rgb(255, 224, 90), 4f)
         }
-        paint.color = Color.argb(80, 10, 22, 12)
-        c.drawOval(px - tileW * 0.48f, py - tileH * 0.36f, px + tileW * 0.48f, py + tileH * 0.56f, paint)
+        paint.color = Color.argb(95, 6, 18, 8)
+        c.drawOval(px - tileW * 0.48f, py - tileH * 0.32f, px + tileW * 0.58f, py + tileH * 0.62f, paint)
+        paint.color = Color.argb(55, 0, 0, 0)
+        c.drawOval(px - tileW * 0.38f, py - tileH * 0.22f, px + tileW * 0.42f, py + tileH * 0.46f, paint)
 
         if (b.type == BuildingType.PAGODA) {
             paint.color = Color.argb((46 + sin(animTime * 2.8f + b.id) * 22).toInt(), 255, 224, 96)
@@ -870,9 +893,13 @@ class GameView(
         }
         val bmp = troopSprites[u.type]
         if (bmp != null) {
+            val squash = 1f + sin(u.phase * 2f) * (if (u.type == TroopType.ELEPHANT) 0.03f else 0.06f)
+            val stretch = 1f / squash
+            val tilt = sin(u.phase) * (if (u.type == TroopType.ELEPHANT) 2.2f else 5.0f) * u.facing + u.swing * 10f * u.facing
             c.save()
-            c.translate(px + u.swing * 6f * u.facing, py - bob)
-            if (u.facing < 0f) c.scale(-1f, 1f)
+            c.translate(px + u.swing * 9f * u.facing, py - bob)
+            c.rotate(tilt)
+            c.scale(stretch * (if (u.facing < 0f) -1f else 1f), squash)
             val h = size * (bmp.height.toFloat() / bmp.width.toFloat().coerceAtLeast(1f))
             dstRect.set(-size / 2f, -h + size * 0.12f, size / 2f, size * 0.12f)
             sprPaint.colorFilter = if (u.hitFlash > 0.1f) hitFilter else null
@@ -1100,11 +1127,18 @@ class GameView(
             c.drawRoundRect(nx, ny, nx + nw, ny + 82f, 20f, 20f, paint)
             strokePaint.color = Color.rgb(245, 198, 72); strokePaint.strokeWidth = 2.5f
             c.drawRoundRect(nx, ny, nx + nw, ny + 82f, 20f, 20f, strokePaint)
-            drawIcon(c, icBook, nx + 28f, ny + 26f, 28f)
-            leftTextPaint.color = Color.rgb(255, 224, 118); leftTextPaint.textSize = 18f
-            c.drawText(narratorSpeaker, nx + 50f, ny + 32f, leftTextPaint)
+            val pBmp = portraitForSpeaker(narratorSpeaker)
+            val pBob = sin(animTime * 4.5f) * 3.5f
+            paint.style = Paint.Style.FILL; paint.color = Color.rgb(122, 48, 22)
+            c.drawCircle(nx + 46f, ny + 41f, 34f, paint)
+            strokePaint.color = Color.rgb(255, 212, 86); strokePaint.strokeWidth = 3f
+            c.drawCircle(nx + 46f, ny + 41f, 34f, strokePaint)
+            dstRect.set(nx + 16f, ny + 8f + pBob, nx + 76f, ny + 68f + pBob)
+            c.drawBitmap(pBmp, null, dstRect, sprPaint)
+            leftTextPaint.color = Color.rgb(255, 224, 118); leftTextPaint.textSize = 19f
+            c.drawText(narratorSpeaker, nx + 94f, ny + 30f, leftTextPaint)
             leftTextPaint.color = Color.WHITE; leftTextPaint.textSize = 18f
-            drawWrappedText(c, narratorText, nx + 24f, ny + 58f, nw - 48f, 24f, leftTextPaint, 1)
+            drawWrappedText(c, narratorText, nx + 94f, ny + 58f, nw - 114f, 24f, leftTextPaint, 1)
         }
 
         // === Authentic Landscape CoC Bottom Dock ===
@@ -1194,12 +1228,25 @@ class GameView(
                 c.drawText(line.speaker, viewW / 2f, top + 122f, textPaint)
 
                 paint.color = Color.rgb(244, 228, 192)
-                c.drawRoundRect(left + 44f, top + 164f, right - 44f, bottom - 116f, 22f, 22f, paint)
+                c.drawRoundRect(left + 44f, top + 160f, right - 44f, bottom - 112f, 22f, 22f, paint)
                 strokePaint.color = Color.rgb(192, 140, 56); strokePaint.strokeWidth = 3f
-                c.drawRoundRect(left + 44f, top + 164f, right - 44f, bottom - 116f, 22f, 22f, strokePaint)
+                c.drawRoundRect(left + 44f, top + 160f, right - 44f, bottom - 112f, 22f, 22f, strokePaint)
 
-                leftTextPaint.color = Color.rgb(52, 28, 12); leftTextPaint.textSize = 26f
-                drawWrappedText(c, line.text, left + 78f, top + 226f, mw - 156f, 40f, leftTextPaint, 5)
+                // Animated floating 3D portrait frame
+                val pBmp = portraitForSpeaker(line.speaker)
+                val pBob = sin(animTime * 3.0f) * 6f
+                val pSize = min((bottom - top) * 0.42f, 220f)
+                val pCx = left + 68f + pSize / 2f
+                val pCy = (top + 160f + bottom - 112f) / 2f
+                paint.color = Color.argb(60, 142, 86, 18)
+                c.drawCircle(pCx, pCy + pBob, pSize * 0.50f, paint)
+                strokePaint.color = Color.rgb(218, 158, 32); strokePaint.strokeWidth = 4f
+                c.drawCircle(pCx, pCy + pBob, pSize * 0.50f, strokePaint)
+                dstRect.set(pCx - pSize / 2f, pCy - pSize / 2f + pBob, pCx + pSize / 2f, pCy + pSize / 2f + pBob)
+                c.drawBitmap(pBmp, null, dstRect, sprPaint)
+
+                leftTextPaint.color = Color.rgb(52, 28, 12); leftTextPaint.textSize = 25f
+                drawWrappedText(c, line.text, left + 92f + pSize, top + 216f, mw - pSize - 160f, 38f, leftTextPaint, 5)
 
                 val btnY = bottom - 92f
                 drawTextButton(c, left + 44f, btnY, mw * 0.28f, 68f, Color.rgb(42, 108, 142), "ပြန်နားထောင်", icSoundOn)
@@ -1211,18 +1258,66 @@ class GameView(
                 return
             }
             "chapters" -> {
-                c.drawText("ဇာတ်ကြောင်းအခန်း (၆) ခန်း", viewW / 2f, top + 48f, textPaint)
-                drawTextButton(c, left + 40f, top + 70f, mw - 80f, 54f, Color.rgb(112, 46, 24), "အဖွင့်ဇာတ်ကြောင်း (Offline အသံ) ပြန်နားထောင်ရန်", icSoundOn)
-                val colW = (mw - 104f) / 2f
-                StoryData.CHAPTERS.forEachIndexed { i, ch ->
-                    val col = i % 2; val row = i / 2
-                    val bx = left + 40f + col * (colW + 24f)
-                    val by = top + 142f + row * 94f
-                    val st = campBest.getOrElse(i) { 0 }
-                    val bg = if (st >= 3) Color.rgb(40, 118, 68) else Color.rgb(86, 50, 26)
-                    drawTextButton(c, bx, by, colW, 80f, bg, "အခန်း (${ch.chapterNo}) ${ch.title}\n${ch.subtitle}")
-                    drawStars(c, st, 3, bx + colW - 64f, by + 24f, 20f, 4f)
+                c.drawText("ရွှေပြည်တော် စစ်ဆင်ရေး မြေပုံ", viewW / 2f, top + 44f, textPaint)
+                // Illustrated emerald map canvas with winding Irrawaddy river
+                val mx0 = left + 28f; val my0 = top + 64f; val mx1 = right - 28f; val my1 = bottom - 92f
+                paint.style = Paint.Style.FILL; paint.color = Color.rgb(92, 158, 72)
+                c.drawRoundRect(mx0, my0, mx1, my1, 24f, 24f, paint)
+                strokePaint.color = Color.rgb(122, 74, 24); strokePaint.strokeWidth = 4f
+                c.drawRoundRect(mx0, my0, mx1, my1, 24f, 24f, strokePaint)
+                // Winding Irrawaddy river
+                val river = Path().apply {
+                    moveTo(mx0 + (mx1 - mx0) * 0.18f, my0)
+                    cubicTo(mx0 + (mx1 - mx0) * 0.34f, my0 + (my1 - my0) * 0.32f,
+                            mx0 + (mx1 - mx0) * 0.62f, my0 + (my1 - my0) * 0.56f,
+                            mx0 + (mx1 - mx0) * 0.78f, my1)
                 }
+                strokePaint.color = Color.argb(185, 58, 168, 212); strokePaint.strokeWidth = 44f
+                strokePaint.strokeCap = Paint.Cap.ROUND
+                c.drawPath(river, strokePaint)
+                strokePaint.color = Color.argb(100, 210, 248, 255); strokePaint.strokeWidth = 10f
+                c.drawPath(river, strokePaint)
+
+                // 6 Map Fortress Coordinates (normalized 0..1 inside map box)
+                val mapCoords = listOf(
+                    0.14f to 0.70f, 0.30f to 0.34f, 0.46f to 0.66f,
+                    0.60f to 0.30f, 0.74f to 0.64f, 0.88f to 0.36f
+                )
+                // Golden dashed marching route trail
+                val route = Path()
+                mapCoords.forEachIndexed { idx, (fx, fy) ->
+                    val px = mx0 + (mx1 - mx0) * fx; val py = my0 + (my1 - my0) * fy
+                    if (idx == 0) route.moveTo(px, py) else route.lineTo(px, py)
+                }
+                strokePaint.color = Color.rgb(255, 224, 112); strokePaint.strokeWidth = 5f
+                strokePaint.pathEffect = DashPathEffect(floatArrayOf(18f, 12f), -animTime * 28f)
+                c.drawPath(route, strokePaint)
+                strokePaint.pathEffect = null
+
+                // Draw 6 interactive glowing 3D fortress nodes
+                StoryData.CHAPTERS.forEachIndexed { i, ch ->
+                    val (fx, fy) = mapCoords[i]
+                    val px = mx0 + (mx1 - mx0) * fx; val py = my0 + (my1 - my0) * fy
+                    val st = campBest.getOrElse(i) { 0 }
+                    val pulse = sin(animTime * 3.5f + i) * 4f
+                    paint.style = Paint.Style.FILL
+                    paint.color = if (st >= 3) Color.argb(230, 42, 148, 72) else Color.argb(235, 168, 42, 28)
+                    c.drawCircle(px, py, 44f + pulse * 0.4f, paint)
+                    strokePaint.color = Color.rgb(255, 224, 112); strokePaint.strokeWidth = 4f
+                    c.drawCircle(px, py, 44f + pulse * 0.4f, strokePaint)
+                    val nodeBmp = if (i >= 3) buildingSprites[BuildingType.PAGODA] else buildingSprites[BuildingType.HALL]
+                    if (nodeBmp != null) {
+                        dstRect.set(px - 34f, py - 38f, px + 34f, py + 30f)
+                        c.drawBitmap(nodeBmp, null, dstRect, sprPaint)
+                    }
+                    // Name plaque + stars below node
+                    paint.color = Color.argb(225, 38, 18, 10)
+                    c.drawRoundRect(px - 74f, py + 38f, px + 74f, py + 84f, 12f, 12f, paint)
+                    textPaint.color = Color.rgb(255, 234, 148); textPaint.textSize = 16f
+                    c.drawText("${ch.chapterNo}. ${ch.title}", px, py + 58f, textPaint)
+                    drawStars(c, st, 3, px, py + 74f, 16f, 3f)
+                }
+                drawTextButton(c, mx0, top + 6f, 200f, 44f, Color.rgb(112, 46, 24), "အဖွင့်ဇာတ်", icSoundOn)
             }
             "shop" -> {
                 c.drawText("ဆောက်လုပ်ရေးဆိုင်", viewW / 2f, top + 48f, textPaint)
@@ -1357,8 +1452,7 @@ class GameView(
                 if (y in (btnY - 8f)..(btnY + 76f)) {
                     when {
                         x < left + 52f + mw * 0.28f -> {
-                            if (isProloguePlaying) voice.playClip(R.raw.vo_prologue)
-                            else activeStoryLines.getOrNull(activeStoryIdx)?.let { voice.speakNarrator(it.text, true) }
+                            activeStoryClipRes?.let { voice.playClip(it) }
                         }
                         x < right - 52f - mw * 0.36f -> finishStoryCutscene()
                         else -> {
@@ -1376,21 +1470,24 @@ class GameView(
             }
             if (modal == "result" && y in (bottom - 102f)..(bottom - 10f)) {
                 mode = "village"; modal = null; units.clear(); projectiles.clear(); panX = 0f; panY = 0f; zoom = 1.25f; recalcCamera()
+                voice.playBgm(R.raw.bgm_village)
                 SoundSynth.tap(); return true
             }
             if (y in (bottom - 86f)..(bottom - 8f)) { modal = null; SoundSynth.tap(); return true }
             when (modal) {
                 "chapters" -> {
-                    if (y in (top + 70f)..(top + 124f)) {
+                    val mx0 = left + 28f; val my0 = top + 64f; val mx1 = right - 28f; val my1 = bottom - 92f
+                    if (x in mx0..(mx0 + 210f) && y in top..(top + 56f)) {
                         openStoryCutscene(StoryData.PROLOGUE, afterAction = "close", isPrologue = true)
                         SoundSynth.tap(); return true
                     }
-                    val colW = (mw - 104f) / 2f
-                    StoryData.CHAPTERS.forEachIndexed { i, _ ->
-                        val col = i % 2; val row = i / 2
-                        val bx = left + 40f + col * (colW + 24f)
-                        val by = top + 142f + row * 94f
-                        if (x in bx..(bx + colW) && y in by..(by + 80f)) {
+                    val mapCoords = listOf(
+                        0.14f to 0.70f, 0.30f to 0.34f, 0.46f to 0.66f,
+                        0.60f to 0.30f, 0.74f to 0.64f, 0.88f to 0.36f
+                    )
+                    mapCoords.forEachIndexed { i, (fx, fy) ->
+                        val px = mx0 + (mx1 - mx0) * fx; val py = my0 + (my1 - my0) * fy
+                        if (hypot(x - px, y - py) <= 68f) {
                             enterScout(i, showIntroFirst = true)
                             SoundSynth.tap(); return true
                         }
@@ -1453,7 +1550,7 @@ class GameView(
         if (mode == "village") {
             if (x in 22f..80f && y in 76f..130f) {
                 SoundSynth.muted = !SoundSynth.muted
-                if (SoundSynth.muted) voice.stop()
+                voice.setMuted(SoundSynth.muted)
                 showToast(if (SoundSynth.muted) "အသံပိတ်လိုက်သည်" else "အသံဖွင့်လိုက်သည်"); return true
             }
             if (x in 90f..148f && y in 76f..130f) { modal = "missions"; SoundSynth.tap(); return true }
@@ -1495,7 +1592,7 @@ class GameView(
                 }
             }
             when {
-                x < 152f -> enterScout(totalStars % Camps.ALL.size, showIntroFirst = true)
+                x < 152f -> { modal = "chapters"; SoundSynth.tap() }
                 x < 276f -> { modal = "army"; SoundSynth.tap() }
                 x > viewW - 154f -> { modal = "shop"; SoundSynth.tap() }
                 x > viewW - 274f -> startDefenseTest()
@@ -1555,6 +1652,7 @@ class GameView(
             if (avail > 0) {
                 if (mode == "scout") {
                     mode = "battle"
+                    voice.playBgm(R.raw.bgm_battle)
                     narrate("ရာဇဝင်ပြောသူ", "တိုက်ပွဲစတင်ပါပြီ! ရွှေပြည်တော် ရဲဘော်တို့ ချီတက်ကြ။", 4.0f, R.raw.vo_battle_start)
                 }
                 battleTroops[selectedTroop] = avail - 1
