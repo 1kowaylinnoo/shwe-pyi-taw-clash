@@ -48,7 +48,7 @@ class GameView(
 
     private val villageBuildings = mutableListOf<Building>()
     private val battleBuildings = mutableListOf<Building>()
-    private val units = mutableListOf<Unit>()
+    private val units = mutableListOf<TroopUnit>()
     private val projectiles = mutableListOf<Projectile>()
     private val particles = mutableListOf<Particle>()
     private val shockwaves = mutableListOf<Shockwave>()
@@ -202,7 +202,7 @@ class GameView(
                 2 -> (1f + (i * 1.5f) % 8f) to 9.75f
                 else -> 0.25f to (1f + (i * 1.8f) % 8f)
             }
-            units.add(Unit(uid++, t, gx, gy, t.hp * 0.85f, t.hp * 0.85f, timer = 0.4f))
+            units.add(TroopUnit(uid++, t, gx, gy, t.hp * 0.85f, t.hp * 0.85f, timer = 0.4f))
         }
         SoundSynth.gong()
         voice.speak("ရန်သူတပ်လှိုင်း ဝင်ရောက်လာပြီ! ကာကွယ်ကြ", true)
@@ -701,7 +701,7 @@ class GameView(
         }
     }
 
-    private fun drawUnit(c: Canvas, u: Unit) {
+    private fun drawUnit(c: Canvas, u: TroopUnit) {
         val (px, py) = gridToScreen(u.gx, u.gy)
         val bob = abs(sin(u.phase)) * 6f
         val r = if (u.type == TroopType.ELEPHANT) 24f else 15f
@@ -850,12 +850,10 @@ class GameView(
             val bw = (viewW - 24f) / slotCount
             types.forEachIndexed { i, t ->
                 val bg = if (selectedTroop == t) Color.rgb(235, 178, 38) else Color.rgb(88, 52, 26)
-                drawButton(c, 12f + i * bw + 2f, by, bw - 4f, 108f, bg, "${t.displayName}
-${t.cost}")
+                drawButton(c, 12f + i * bw + 2f, by, bw - 4f, 108f, bg, "${t.displayName}\n${t.cost}")
             }
             val rBg = if (rallyUsed) Color.DKGRAY else Color.rgb(218, 148, 22)
-            drawButton(c, 12f + types.size * bw + 2f, by, bw - 4f, 108f, rBg, "📯 အကြံ
-ဦးပေါ်ဦး")
+            drawButton(c, 12f + types.size * bw + 2f, by, bw - 4f, 108f, rBg, "📯 အကြံ\nဦးပေါ်ဦး")
         }
 
         // Float Texts
@@ -896,8 +894,7 @@ ${t.cost}")
                 Camps.ALL.forEachIndexed { i, cp ->
                     val y = top + 130f + i * 124f
                     val st = "⭐".repeat(campBest[i]) + "☆".repeat(3 - campBest[i])
-                    drawButton(c, left + 28f, y, right - left - 56f, 104f, Color.rgb(128, 34, 26), "${cp.name} ($st)
-🪙 ${cp.goldLoot} • 🌾 ${cp.riceLoot}")
+                    drawButton(c, left + 28f, y, right - left - 56f, 104f, Color.rgb(128, 34, 26), "${cp.name} ($st)\n🪙 ${cp.goldLoot} • 🌾 ${cp.riceLoot}")
                 }
             }
             "missions" -> {
@@ -908,8 +905,7 @@ ${t.cost}")
                     val claimed = claimedMissions.contains(m.id)
                     val ready = !claimed && cur >= m.goal
                     val bg = if (claimed) Color.GRAY else if (ready) Color.rgb(38, 138, 72) else Color.rgb(94, 62, 34)
-                    drawButton(c, left + 28f, y, right - left - 56f, 104f, bg, "${m.title}
-${cur}/${m.goal} • ဆု 🪙${m.goldReward} 🌾${m.riceReward}")
+                    drawButton(c, left + 28f, y, right - left - 56f, 104f, bg, "${m.title}\n${cur}/${m.goal} • ဆု 🪙${m.goldReward} 🌾${m.riceReward}")
                 }
             }
             "result" -> {
@@ -932,8 +928,7 @@ ${cur}/${m.goal} • ဆု 🪙${m.goldReward} 🌾${m.riceReward}")
         strokePaint.strokeWidth = 3f; strokePaint.color = Color.rgb(255, 224, 120)
         c.drawRoundRect(x, y, x + w, y + h, 22f, 22f, strokePaint)
         textPaint.color = Color.WHITE
-        val lines = label.split("
-")
+        val lines = label.split("\n")
         textPaint.textSize = if (w < 130f) 21f else 26f
         if (lines.size == 1) {
             c.drawText(label, x + w / 2f, y + h / 2f + 9f, textPaint)
@@ -1102,7 +1097,7 @@ ${cur}/${m.goal} • ဆု 🪙${m.goldReward} 🌾${m.riceReward}")
             }
             if (rice >= selectedTroop.cost) {
                 rice -= selectedTroop.cost; deployedCount++
-                units.add(Unit(uid++, selectedTroop, gx.coerceIn(0f, grid.toFloat()), gy.coerceIn(0f, grid.toFloat())))
+                units.add(TroopUnit(uid++, selectedTroop, gx.coerceIn(0f, grid.toFloat()), gy.coerceIn(0f, grid.toFloat())))
                 burst(gx, gy, Color.YELLOW, 6)
                 when (selectedTroop) {
                     TroopType.ELEPHANT -> { SoundSynth.elephant(); voice.speak("ဆင်တပ်ကြီး ချီတက်ပြီ", true) }

@@ -59,7 +59,7 @@ data class Building(
     var healCd: Float = 1.6f
 )
 
-data class Unit(
+data class TroopUnit(
     val id: Int,
     val type: TroopType,
     var gx: Float,
