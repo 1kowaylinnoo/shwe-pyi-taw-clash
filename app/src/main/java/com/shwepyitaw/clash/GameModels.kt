@@ -15,13 +15,13 @@ enum class BuildingType(
     val fireRate: Float = 1.5f,
     val heightFactor: Float = 0.8f
 ) {
-    HALL("ရွှေနန်းတော်", "ကျေးရွာ၏ အချက်အချာ", 0, 1, 720f, 280f, 260, "core", heightFactor = 1.7f),
-    GOLDMINE("ရွှေတွင်း", "ရွှေထုတ်လုပ်ပေးသည်", 120, 4, 280f, 95f, 140, "resource", heightFactor = 0.78f),
-    RICEFIELD("စပါးခင်း", "စပါးထုတ်လုပ်ပေးသည်", 100, 4, 240f, 85f, 120, "resource", heightFactor = 0.34f),
-    CANNON("အမြောက်စင်", "ဧရိယာအလိုက် ပစ်ခတ်", 200, 4, 360f, 115f, 180, "defense", 3.2f, 28f, 11f, 1.5f, 0.9f),
-    TOWER("လေးသည်မျှော်စင်", "အဝေးမှ မြန်မြန်ပစ်", 180, 4, 300f, 100f, 165, "defense", 4.2f, 17f, 7f, 0.85f, 1.3f),
-    PAGODA("ရွှေစေတီ", "ရောင်ခြည်ပစ် + ကုသ", 260, 2, 460f, 150f, 220, "defense", 3.3f, 24f, 9f, 1.3f, 1.52f),
-    WALL("ဝါးတံတိုင်း", "ချိတ်ဆက်ခံတပ်တံတိုင်း", 35, 24, 240f, 120f, 55, "wall", heightFactor = 0.45f)
+    HALL("ရွှေနန်းတော်", "ကျေးရွာ၏ အချက်အချာ", 0, 1, 760f, 300f, 260, "core", heightFactor = 1.7f),
+    GOLDMINE("ရွှေတွင်း", "ရွှေထုတ်လုပ်ပေးသည်", 120, 6, 300f, 95f, 140, "resource", heightFactor = 0.78f),
+    RICEFIELD("စပါးခင်း", "စပါးထုတ်လုပ်ပေးသည်", 100, 6, 260f, 85f, 120, "resource", heightFactor = 0.34f),
+    CANNON("အမြောက်စင်", "ဧရိယာအလိုက် ပစ်ခတ်", 200, 5, 380f, 115f, 180, "defense", 3.6f, 28f, 11f, 1.5f, 0.9f),
+    TOWER("လေးသည်မျှော်စင်", "အဝေးမှ မြန်မြန်ပစ်", 180, 5, 320f, 100f, 165, "defense", 4.6f, 17f, 7f, 0.85f, 1.3f),
+    PAGODA("ရွှေစေတီ", "ရောင်ခြည်ပစ် + ကုသ", 260, 3, 480f, 150f, 220, "defense", 3.8f, 24f, 9f, 1.3f, 1.52f),
+    WALL("ဝါးတံတိုင်း", "ချိတ်ဆက်ခံတပ်တံတိုင်း", 30, 60, 260f, 120f, 55, "wall", heightFactor = 0.45f)
 }
 
 enum class TroopType(
@@ -36,11 +36,11 @@ enum class TroopType(
     val resMult: Float = 1f,
     val splash: Float = 0f
 ) {
-    SWORDSMAN("ဓားကိုင်", 25, 145f, 24f, 1.58f, 0.56f, 0.82f, "any"),
-    ARCHER("လေးသည်", 35, 82f, 22f, 1.68f, 3.15f, 0.92f, "any"),
-    NGATETPYA("ငတက်ပြား", 45, 98f, 27f, 2.45f, 0.52f, 0.62f, "resource", resMult = 2.25f),
-    FIRECART("မီးဒုံးလှည်း", 65, 118f, 38f, 1.18f, 3.35f, 1.85f, "any", splash = 0.95f),
-    ELEPHANT("ဆင်တပ်", 90, 520f, 48f, 1.02f, 0.72f, 1.32f, "defense", splash = 0.95f)
+    SWORDSMAN("ဓားကိုင်", 25, 155f, 25f, 1.75f, 0.56f, 0.80f, "any"),
+    ARCHER("လေးသည်", 35, 88f, 23f, 1.85f, 3.45f, 0.90f, "any"),
+    NGATETPYA("ငတက်ပြား", 45, 105f, 28f, 2.65f, 0.52f, 0.60f, "resource", resMult = 2.3f),
+    FIRECART("မီးဒုံးလှည်း", 65, 125f, 40f, 1.32f, 3.65f, 1.80f, "any", splash = 1.05f),
+    ELEPHANT("ဆင်တပ်", 90, 560f, 52f, 1.16f, 0.75f, 1.28f, "defense", splash = 1.05f)
 }
 
 data class Building(
@@ -139,100 +139,145 @@ data class MissionDef(
 )
 
 object Camps {
+    // All camp coordinates are designed for the expanded 18x18 battlefield (centered around 8..9)
     val ALL = listOf(
         CampBlueprint(
-            0, "ပုဂံနယ်စခန်း", "လွယ်ကူ", 340, 280,
+            0, "ပုဂံနယ်စခန်း", "လွယ်ကူ", 380, 320,
             listOf(
-                Triple(BuildingType.HALL, 4 to 4, 1),
-                Triple(BuildingType.GOLDMINE, 2 to 4, 1),
-                Triple(BuildingType.RICEFIELD, 6 to 4, 1),
-                Triple(BuildingType.GOLDMINE, 4 to 2, 1),
-                Triple(BuildingType.CANNON, 4 to 6, 1),
-                Triple(BuildingType.WALL, 3 to 6, 1),
-                Triple(BuildingType.WALL, 5 to 6, 1),
-                Triple(BuildingType.WALL, 3 to 5, 1),
-                Triple(BuildingType.WALL, 5 to 5, 1)
+                Triple(BuildingType.HALL, 8 to 8, 1),
+                Triple(BuildingType.GOLDMINE, 5 to 8, 1),
+                Triple(BuildingType.RICEFIELD, 11 to 8, 1),
+                Triple(BuildingType.GOLDMINE, 8 to 5, 1),
+                Triple(BuildingType.RICEFIELD, 8 to 11, 1),
+                Triple(BuildingType.CANNON, 8 to 10, 1),
+                Triple(BuildingType.WALL, 7 to 10, 1),
+                Triple(BuildingType.WALL, 9 to 10, 1),
+                Triple(BuildingType.WALL, 7 to 9, 1),
+                Triple(BuildingType.WALL, 9 to 9, 1),
+                Triple(BuildingType.WALL, 7 to 7, 1),
+                Triple(BuildingType.WALL, 9 to 7, 1)
             )
         ),
         CampBlueprint(
-            1, "ပင်းယတောင်တန်း", "ပုံမှန်", 460, 360,
+            1, "ပင်းယတောင်တန်း", "ပုံမှန်", 520, 420,
             listOf(
-                Triple(BuildingType.HALL, 4 to 4, 2),
-                Triple(BuildingType.GOLDMINE, 2 to 3, 1),
-                Triple(BuildingType.RICEFIELD, 6 to 3, 1),
-                Triple(BuildingType.RICEFIELD, 4 to 2, 2),
-                Triple(BuildingType.CANNON, 3 to 5, 1),
-                Triple(BuildingType.TOWER, 5 to 5, 1),
-                Triple(BuildingType.WALL, 2 to 6, 1),
-                Triple(BuildingType.WALL, 3 to 6, 1),
-                Triple(BuildingType.WALL, 4 to 6, 1),
-                Triple(BuildingType.WALL, 5 to 6, 1),
-                Triple(BuildingType.WALL, 6 to 6, 1)
+                Triple(BuildingType.HALL, 8 to 8, 2),
+                Triple(BuildingType.GOLDMINE, 5 to 7, 1),
+                Triple(BuildingType.RICEFIELD, 11 to 7, 1),
+                Triple(BuildingType.RICEFIELD, 8 to 5, 2),
+                Triple(BuildingType.GOLDMINE, 11 to 10, 1),
+                Triple(BuildingType.CANNON, 7 to 10, 1),
+                Triple(BuildingType.TOWER, 9 to 10, 1),
+                Triple(BuildingType.WALL, 6 to 11, 1),
+                Triple(BuildingType.WALL, 7 to 11, 1),
+                Triple(BuildingType.WALL, 8 to 11, 1),
+                Triple(BuildingType.WALL, 9 to 11, 1),
+                Triple(BuildingType.WALL, 10 to 11, 1),
+                Triple(BuildingType.WALL, 6 to 6, 1),
+                Triple(BuildingType.WALL, 10 to 6, 1)
             )
         ),
         CampBlueprint(
-            2, "အင်းဝခံတပ်", "အလယ်အလတ်", 640, 480,
+            2, "အင်းဝခံတပ်", "အလယ်အလတ်", 720, 560,
             listOf(
-                Triple(BuildingType.HALL, 4 to 4, 2),
-                Triple(BuildingType.GOLDMINE, 2 to 3, 2),
-                Triple(BuildingType.GOLDMINE, 6 to 5, 2),
-                Triple(BuildingType.RICEFIELD, 6 to 2, 2),
-                Triple(BuildingType.RICEFIELD, 2 to 6, 1),
-                Triple(BuildingType.CANNON, 3 to 4, 2),
-                Triple(BuildingType.CANNON, 5 to 4, 1),
-                Triple(BuildingType.TOWER, 4 to 2, 2),
-                Triple(BuildingType.WALL, 3 to 6, 2),
-                Triple(BuildingType.WALL, 4 to 6, 2),
-                Triple(BuildingType.WALL, 5 to 6, 2),
-                Triple(BuildingType.WALL, 3 to 3, 1),
-                Triple(BuildingType.WALL, 4 to 3, 1),
-                Triple(BuildingType.WALL, 5 to 3, 1)
+                Triple(BuildingType.HALL, 8 to 8, 2),
+                Triple(BuildingType.GOLDMINE, 5 to 6, 2),
+                Triple(BuildingType.GOLDMINE, 12 to 10, 2),
+                Triple(BuildingType.RICEFIELD, 12 to 6, 2),
+                Triple(BuildingType.RICEFIELD, 5 to 11, 1),
+                Triple(BuildingType.CANNON, 7 to 8, 2),
+                Triple(BuildingType.CANNON, 10 to 8, 1),
+                Triple(BuildingType.TOWER, 8 to 5, 2),
+                Triple(BuildingType.TOWER, 8 to 11, 1),
+                Triple(BuildingType.WALL, 6 to 6, 2),
+                Triple(BuildingType.WALL, 7 to 6, 2),
+                Triple(BuildingType.WALL, 8 to 6, 2),
+                Triple(BuildingType.WALL, 9 to 6, 2),
+                Triple(BuildingType.WALL, 10 to 6, 2),
+                Triple(BuildingType.WALL, 6 to 10, 2),
+                Triple(BuildingType.WALL, 7 to 10, 2),
+                Triple(BuildingType.WALL, 9 to 10, 2),
+                Triple(BuildingType.WALL, 10 to 10, 2)
             )
         ),
         CampBlueprint(
-            3, "တောင်ငူမြို့ရိုး", "ခက်ခဲ", 860, 640,
+            3, "တောင်ငူမြို့ရိုး", "ခက်ခဲ", 960, 740,
             listOf(
-                Triple(BuildingType.HALL, 4 to 4, 3),
-                Triple(BuildingType.PAGODA, 4 to 2, 2),
-                Triple(BuildingType.CANNON, 2 to 4, 2),
-                Triple(BuildingType.CANNON, 6 to 4, 2),
-                Triple(BuildingType.TOWER, 4 to 6, 2),
-                Triple(BuildingType.GOLDMINE, 2 to 2, 2),
-                Triple(BuildingType.RICEFIELD, 6 to 2, 2),
-                Triple(BuildingType.GOLDMINE, 6 to 6, 2),
-                Triple(BuildingType.RICEFIELD, 2 to 6, 2),
-                Triple(BuildingType.WALL, 3 to 3, 2),
-                Triple(BuildingType.WALL, 4 to 3, 2),
-                Triple(BuildingType.WALL, 5 to 3, 2),
-                Triple(BuildingType.WALL, 3 to 5, 2),
-                Triple(BuildingType.WALL, 4 to 5, 2),
-                Triple(BuildingType.WALL, 5 to 5, 2),
-                Triple(BuildingType.WALL, 3 to 4, 2),
-                Triple(BuildingType.WALL, 5 to 4, 2)
+                Triple(BuildingType.HALL, 8 to 8, 3),
+                Triple(BuildingType.PAGODA, 8 to 5, 2),
+                Triple(BuildingType.CANNON, 5 to 8, 2),
+                Triple(BuildingType.CANNON, 11 to 8, 2),
+                Triple(BuildingType.TOWER, 8 to 11, 2),
+                Triple(BuildingType.TOWER, 6 to 6, 2),
+                Triple(BuildingType.GOLDMINE, 4 to 4, 2),
+                Triple(BuildingType.RICEFIELD, 12 to 4, 2),
+                Triple(BuildingType.GOLDMINE, 12 to 12, 2),
+                Triple(BuildingType.RICEFIELD, 4 to 12, 2),
+                Triple(BuildingType.WALL, 7 to 7, 2),
+                Triple(BuildingType.WALL, 8 to 7, 2),
+                Triple(BuildingType.WALL, 9 to 7, 2),
+                Triple(BuildingType.WALL, 7 to 9, 2),
+                Triple(BuildingType.WALL, 8 to 9, 2),
+                Triple(BuildingType.WALL, 9 to 9, 2),
+                Triple(BuildingType.WALL, 7 to 8, 2),
+                Triple(BuildingType.WALL, 9 to 8, 2),
+                Triple(BuildingType.WALL, 6 to 10, 2),
+                Triple(BuildingType.WALL, 10 to 10, 2)
             )
         ),
         CampBlueprint(
-            4, "ဟံသာဝတီမြို့တော်", "အခက်ဆုံး", 1250, 900,
+            4, "ဟံသာဝတီမြို့တော်", "အလွန်ခက်", 1320, 980,
             listOf(
-                Triple(BuildingType.HALL, 4 to 4, 4),
-                Triple(BuildingType.PAGODA, 4 to 2, 3),
-                Triple(BuildingType.PAGODA, 4 to 6, 2),
-                Triple(BuildingType.CANNON, 2 to 4, 3),
-                Triple(BuildingType.CANNON, 6 to 4, 3),
-                Triple(BuildingType.TOWER, 3 to 6, 2),
-                Triple(BuildingType.TOWER, 5 to 6, 2),
-                Triple(BuildingType.TOWER, 3 to 2, 2),
-                Triple(BuildingType.GOLDMINE, 2 to 2, 3),
-                Triple(BuildingType.GOLDMINE, 6 to 6, 3),
-                Triple(BuildingType.RICEFIELD, 6 to 2, 3),
-                Triple(BuildingType.RICEFIELD, 2 to 6, 3),
-                Triple(BuildingType.WALL, 3 to 3, 3),
-                Triple(BuildingType.WALL, 5 to 3, 3),
-                Triple(BuildingType.WALL, 3 to 5, 3),
-                Triple(BuildingType.WALL, 5 to 5, 3),
-                Triple(BuildingType.WALL, 4 to 5, 3),
-                Triple(BuildingType.WALL, 2 to 3, 3),
-                Triple(BuildingType.WALL, 6 to 3, 3)
+                Triple(BuildingType.HALL, 8 to 8, 4),
+                Triple(BuildingType.PAGODA, 8 to 5, 3),
+                Triple(BuildingType.PAGODA, 8 to 11, 2),
+                Triple(BuildingType.CANNON, 5 to 8, 3),
+                Triple(BuildingType.CANNON, 11 to 8, 3),
+                Triple(BuildingType.TOWER, 6 to 11, 2),
+                Triple(BuildingType.TOWER, 10 to 11, 2),
+                Triple(BuildingType.TOWER, 6 to 5, 2),
+                Triple(BuildingType.GOLDMINE, 4 to 5, 3),
+                Triple(BuildingType.GOLDMINE, 12 to 11, 3),
+                Triple(BuildingType.RICEFIELD, 12 to 5, 3),
+                Triple(BuildingType.RICEFIELD, 4 to 11, 3),
+                Triple(BuildingType.WALL, 6 to 7, 3),
+                Triple(BuildingType.WALL, 7 to 7, 3),
+                Triple(BuildingType.WALL, 9 to 7, 3),
+                Triple(BuildingType.WALL, 10 to 7, 3),
+                Triple(BuildingType.WALL, 6 to 9, 3),
+                Triple(BuildingType.WALL, 7 to 9, 3),
+                Triple(BuildingType.WALL, 9 to 9, 3),
+                Triple(BuildingType.WALL, 10 to 9, 3),
+                Triple(BuildingType.WALL, 8 to 10, 3)
+            )
+        ),
+        CampBlueprint(
+            5, "ရွှေဘိုနန်းမြို့တော်", "ဧကရာဇ်", 1850, 1400,
+            listOf(
+                Triple(BuildingType.HALL, 8 to 8, 5),
+                Triple(BuildingType.PAGODA, 8 to 5, 3),
+                Triple(BuildingType.PAGODA, 5 to 8, 3),
+                Triple(BuildingType.PAGODA, 11 to 8, 3),
+                Triple(BuildingType.CANNON, 6 to 6, 3),
+                Triple(BuildingType.CANNON, 10 to 6, 3),
+                Triple(BuildingType.CANNON, 6 to 10, 3),
+                Triple(BuildingType.CANNON, 10 to 10, 3),
+                Triple(BuildingType.TOWER, 8 to 11, 3),
+                Triple(BuildingType.TOWER, 8 to 3, 2),
+                Triple(BuildingType.GOLDMINE, 4 to 4, 3),
+                Triple(BuildingType.GOLDMINE, 12 to 4, 3),
+                Triple(BuildingType.RICEFIELD, 4 to 12, 3),
+                Triple(BuildingType.RICEFIELD, 12 to 12, 3),
+                Triple(BuildingType.WALL, 7 to 6, 3),
+                Triple(BuildingType.WALL, 8 to 6, 3),
+                Triple(BuildingType.WALL, 9 to 6, 3),
+                Triple(BuildingType.WALL, 7 to 10, 3),
+                Triple(BuildingType.WALL, 8 to 10, 3),
+                Triple(BuildingType.WALL, 9 to 10, 3),
+                Triple(BuildingType.WALL, 6 to 7, 3),
+                Triple(BuildingType.WALL, 6 to 9, 3),
+                Triple(BuildingType.WALL, 10 to 7, 3),
+                Triple(BuildingType.WALL, 10 to 9, 3)
             )
         )
     )
@@ -240,10 +285,10 @@ object Camps {
 
 object Missions {
     val ALL = listOf(
-        MissionDef("m_hall2", "ရွှေနန်းတော် Lv.2 မြှင့်ပါ", 2, 220, 160),
-        MissionDef("m_mines", "ရွှေတွင်း ၂ ခုဆောက်ပါ", 2, 180, 140),
-        MissionDef("m_star3", "စုစုပေါင်း ကြယ် ၃ ပွင့်ရယူပါ", 3, 260, 220),
-        MissionDef("m_deploy", "တပ်သား ၂၀ ဦး ချထားပါ", 20, 240, 200),
-        MissionDef("m_star9", "စုစုပေါင်း ကြယ် ၉ ပွင့်ရယူပါ", 9, 480, 380)
+        MissionDef("m_hall2", "ရွှေနန်းတော် Lv.2 မြှင့်ပါ", 2, 260, 200),
+        MissionDef("m_mines", "ရွှေတွင်း ၃ ခုဆောက်ပါ", 3, 240, 180),
+        MissionDef("m_star3", "စုစုပေါင်း ကြယ် ၃ ပွင့်ရယူပါ", 3, 300, 240),
+        MissionDef("m_deploy", "တပ်သား ၂၅ ဦး ချထားပါ", 25, 280, 220),
+        MissionDef("m_star12", "စုစုပေါင်း ကြယ် ၁၂ ပွင့်ရယူပါ", 12, 620, 480)
     )
 }

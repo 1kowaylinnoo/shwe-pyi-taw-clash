@@ -5,9 +5,9 @@ import android.speech.tts.TextToSpeech
 import java.util.Locale
 
 /**
- * Android Native Burmese Voice / Battle Cry Engine (TextToSpeech).
- * Speaks Myanmar voice lines if the device has a Burmese TTS voice pack installed.
- * Gracefully stays silent without crashing if unavailable.
+ * Android Native Burmese Voice / Narration Engine (TextToSpeech).
+ * Supports both dramatic story narration (slower, deeper cadence) and punchy battle cries.
+ * Gracefully keeps subtitle text available even when my-MM voice data is not installed.
  */
 class BurmeseVoice(context: Context) : TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
@@ -27,18 +27,40 @@ class BurmeseVoice(context: Context) : TextToSpeech.OnInitListener {
             val myLocale = Locale("my", "MM")
             val res = tts?.setLanguage(myLocale)
             ready = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED
-            tts?.setSpeechRate(1.02f)
-            tts?.setPitch(0.96f)
+            tts?.setSpeechRate(0.95f)
+            tts?.setPitch(0.94f)
         } else {
             ready = false
         }
     }
 
+    fun isBurmeseReady(): Boolean = ready
+
     fun speak(line: String, forceFlush: Boolean = false) {
         if (!enabled || !ready || SoundSynth.muted) return
         try {
+            tts?.setSpeechRate(1.04f)
+            tts?.setPitch(0.98f)
             val mode = if (forceFlush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            tts?.speak(line, mode, null, "shwe_voice_${System.currentTimeMillis()}")
+            tts?.speak(line, mode, null, "shwe_cry_${System.currentTimeMillis()}")
+        } catch (_: Exception) {
+        }
+    }
+
+    fun speakNarrator(line: String, forceFlush: Boolean = true) {
+        if (!enabled || !ready || SoundSynth.muted) return
+        try {
+            tts?.setSpeechRate(0.92f)
+            tts?.setPitch(0.90f)
+            val mode = if (forceFlush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            tts?.speak(line, mode, null, "shwe_story_${System.currentTimeMillis()}")
+        } catch (_: Exception) {
+        }
+    }
+
+    fun stop() {
+        try {
+            tts?.stop()
         } catch (_: Exception) {
         }
     }
