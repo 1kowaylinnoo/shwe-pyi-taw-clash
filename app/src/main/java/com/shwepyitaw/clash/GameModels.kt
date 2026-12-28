@@ -74,7 +74,23 @@ data class TroopUnit(
     var buffTimer: Float = 0f,
     var hitFlash: Float = 0f,
     var swing: Float = 0f,
-    var facing: Float = 1f
+    var facing: Float = 1f,
+    var moving: Boolean = false,
+    var lungeX: Float = 0f,
+    var lungeY: Float = 0f,
+    var targetGx: Float = -1f,
+    var targetGy: Float = -1f
+)
+
+data class SlashEffect(
+    val kind: String,
+    val sx: Float,
+    val sy: Float,
+    val tx: Float,
+    val ty: Float,
+    val color: Int,
+    var t: Float = 0f,
+    val dur: Float = 0.24f
 )
 
 data class Projectile(

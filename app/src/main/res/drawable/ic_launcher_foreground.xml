@@ -1,0 +1,46 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left Sword (behind shield) -->
+    <path android:fillColor="#E2E8F0" android:pathData="M29,30 L34,27 L77,73 L72,77 Z" />
+    <path android:fillColor="#94A3B8" android:pathData="M31.5,28.5 L34,27 L77,73 L74.5,75 Z" />
+    <path android:fillColor="#D99B00" android:pathData="M24,35 L36,23 L39,26 L27,38 Z" />
+    <path android:fillColor="#5C2D12" android:pathData="M22,22 L28,28 L25,31 L19,25 Z" />
+    <path android:fillColor="#FFD43B" android:pathData="M19,20 C20.5,18.5 23,18.5 24,20 C25,21 25,23.5 23.5,25 C22,26 19.5,26 18.5,24.5 C17.5,23 17.5,21 19,20 Z" />
+
+    <!-- Right Sword (behind shield) -->
+    <path android:fillColor="#E2E8F0" android:pathData="M79,30 L74,27 L31,73 L36,77 Z" />
+    <path android:fillColor="#94A3B8" android:pathData="M76.5,28.5 L74,27 L31,73 L33.5,75 Z" />
+    <path android:fillColor="#D99B00" android:pathData="M84,35 L72,23 L69,26 L81,38 Z" />
+    <path android:fillColor="#5C2D12" android:pathData="M86,22 L80,28 L83,31 L89,25 Z" />
+    <path android:fillColor="#FFD43B" android:pathData="M89,20 C87.5,18.5 85,18.5 84,20 C83,21 83,23.5 84.5,25 C86,26 88.5,26 89.5,24.5 C90.5,23 90.5,21 89,20 Z" />
+
+    <!-- Royal Shield Outer Gold Bevel -->
+    <path android:fillColor="#9A6000"
+        android:pathData="M54,23 L78,31 L76,59 C74.5,71.5 65.5,81 54,86 C42.5,81 33.5,71.5 32,59 L30,31 Z" />
+    <path android:fillColor="#F5B418"
+        android:pathData="M54,25.5 L75.5,32.8 L73.8,58.5 C72.4,69.8 64.2,78.4 54,83 C43.8,78.4 35.6,69.8 34.2,58.5 L32.5,32.8 Z" />
+    <!-- Shield Crimson Inner Field -->
+    <path android:fillColor="#B82118"
+        android:pathData="M54,29 L72,35.2 L70.6,57.8 C69.4,67.5 62.6,75 54,79 C45.4,75 38.6,67.5 37.4,57.8 L36,35.2 Z" />
+    <!-- Shield Left Highlight Sheen -->
+    <path android:fillColor="#30FFFFFF"
+        android:pathData="M54,29 L36,35.2 L37.4,57.8 C38.6,67.5 45.4,75 54,79 Z" />
+
+    <!-- Golden Myanmar Pagoda Silhouette inside Shield -->
+    <path android:fillColor="#FFE066" android:pathData="M54,20 L55.4,26 L52.6,26 Z" />
+    <path android:fillColor="#FFD43B" android:pathData="M50,27 H58 L54,22 Z" />
+    <!-- Tiered Bell Dome -->
+    <path android:fillColor="#FFE066" android:pathData="M48.5,41 L59.5,41 L57.5,32 L50.5,32 Z" />
+    <path android:fillColor="#F5B418" android:pathData="M45,51 L63,51 L60.2,41 L47.8,41 Z" />
+    <!-- Pagoda Terraces -->
+    <path android:fillColor="#FFD43B" android:pathData="M41.5,56 H66.5 V51 H41.5 Z" />
+    <path android:fillColor="#D98A00" android:pathData="M39,61 H69 V56 H39 Z" />
+    <path android:fillColor="#FFE066" android:pathData="M43,66 H65 V61 H43 Z" />
+    <!-- Central Archway -->
+    <path android:fillColor="#5C180E" android:pathData="M51,66 V60 C51,58.3 52.3,57 54,57 C55.7,57 57,58.3 57,60 V66 Z" />
+    <!-- Golden Sparkle Accent -->
+    <path android:fillColor="#FFF8D6" android:pathData="M54,69 L55.5,72.5 L59,74 L55.5,75.5 L54,79 L52.5,75.5 L49,74 L52.5,72.5 Z" />
+</vector>

@@ -5,13 +5,6 @@ import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
 import java.util.Locale
 
-/**
- * Thread-safe Dual Audio Engine:
- * 1) 15 bundled 100% OFFLINE expressive Burmese narration MP3 clips (res/raw/vo_*.mp3)
- * 2) Seamless looping Myanmar-inspired Background Music (bgm_village / bgm_battle)
- *    with automatic volume ducking whenever voice narration plays.
- * 3) Optional Android TTS fallback for extra dynamic lines.
- */
 class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
     private val mediaLock = Any()
     private var tts: TextToSpeech? = null
@@ -20,6 +13,8 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
     private var bgmPlayer: MediaPlayer? = null
     private var currentBgmRes: Int = 0
     var enabled: Boolean = true
+    var bgmEnabled: Boolean = true
+    var voiceEnabled: Boolean = true
 
     init {
         try {
@@ -31,35 +26,37 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            val res = tts?.setLanguage(Locale("my", "MM"))
-            ttsReady = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED
-            tts?.setSpeechRate(0.95f)
-            tts?.setPitch(0.94f)
-        } else {
-            ttsReady = false
+            try {
+                val res = tts?.setLanguage(Locale("my", "MM"))
+                ttsReady = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED
+            } catch (_: Exception) {
+                ttsReady = false
+            }
         }
     }
 
     fun isBurmeseReady(): Boolean = true
 
     fun playBgm(resId: Int) {
-        synchronized(mediaLock) { playBgmLocked(resId) }
+        synchronized(mediaLock) {
+            playBgmLocked(resId)
+            Unit
+        }
     }
 
     private fun playBgmLocked(resId: Int) {
-        if (SoundSynth.muted || !enabled) {
+        currentBgmRes = resId
+        if (!bgmEnabled || !enabled) {
             stopBgmLocked()
             currentBgmRes = resId
             return
         }
-        if (currentBgmRes == resId && bgmPlayer != null) {
+        if (bgmPlayer != null) {
             try {
                 if (bgmPlayer?.isPlaying == false) bgmPlayer?.start()
             } catch (_: Exception) {}
             return
         }
-        stopBgmLocked()
-        currentBgmRes = resId
         try {
             val mp = MediaPlayer.create(context.applicationContext, resId) ?: return
             mp.isLooping = true
@@ -70,15 +67,42 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
         }
     }
 
-    fun setMuted(muted: Boolean) {
+    fun setBgmEnabled(on: Boolean) {
         synchronized(mediaLock) {
-            if (muted) {
-                stopClipLocked()
-                try { bgmPlayer?.pause() } catch (_: Exception) {}
+            bgmEnabled = on
+            if (!on) {
+                stopBgmLocked()
             } else if (currentBgmRes != 0) {
                 playBgmLocked(currentBgmRes)
             } else {
                 // no-op
+            }
+            Unit
+        }
+    }
+
+    fun setVoiceEnabled(on: Boolean) {
+        synchronized(mediaLock) {
+            voiceEnabled = on
+            if (!on) {
+                stopClipLocked()
+            } else {
+                // no-op
+            }
+            Unit
+        }
+    }
+
+    fun setMuted(muted: Boolean) {
+        synchronized(mediaLock) {
+            enabled = !muted
+            if (muted) {
+                stopClipLocked()
+                try { bgmPlayer?.pause() } catch (_: Exception) {}
+            } else {
+                if (bgmEnabled && currentBgmRes != 0) {
+                    playBgmLocked(currentBgmRes)
+                }
             }
             Unit
         }
@@ -90,7 +114,10 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
     }
 
     fun stopBgm() {
-        synchronized(mediaLock) { stopBgmLocked() }
+        synchronized(mediaLock) {
+            stopBgmLocked()
+            Unit
+        }
     }
 
     private fun stopBgmLocked() {
@@ -105,7 +132,7 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
 
     fun playClip(resId: Int) {
         synchronized(mediaLock) {
-            if (!enabled || SoundSynth.muted) return
+            if (!enabled || !voiceEnabled) return
             stopClipLocked()
             try {
                 val mp = MediaPlayer.create(context.applicationContext, resId) ?: return
@@ -132,11 +159,15 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
             } catch (_: Exception) {
                 duckBgmLocked(false)
             }
+            Unit
         }
     }
 
     fun stopClip() {
-        synchronized(mediaLock) { stopClipLocked() }
+        synchronized(mediaLock) {
+            stopClipLocked()
+            Unit
+        }
     }
 
     private fun stopClipLocked() {
@@ -151,7 +182,7 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
     }
 
     fun speak(line: String, forceFlush: Boolean = false) {
-        if (!enabled || !ttsReady || SoundSynth.muted) return
+        if (!enabled || !voiceEnabled || !ttsReady) return
         try {
             tts?.setSpeechRate(1.04f)
             tts?.setPitch(0.98f)
@@ -161,7 +192,7 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
     }
 
     fun speakNarrator(line: String, forceFlush: Boolean = true) {
-        if (!enabled || !ttsReady || SoundSynth.muted) return
+        if (!enabled || !voiceEnabled || !ttsReady) return
         try {
             tts?.setSpeechRate(0.92f)
             tts?.setPitch(0.90f)
@@ -174,6 +205,7 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
         synchronized(mediaLock) {
             stopClipLocked()
             try { tts?.stop() } catch (_: Exception) {}
+            Unit
         }
     }
 
@@ -187,6 +219,7 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
             } catch (_: Exception) {}
             tts = null
             ttsReady = false
+            Unit
         }
     }
 }

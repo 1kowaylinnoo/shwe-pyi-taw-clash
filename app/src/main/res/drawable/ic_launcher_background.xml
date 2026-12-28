@@ -1,0 +1,32 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="48"
+                android:gradientRadius="68">
+                <item android:offset="0.0" android:color="#1E5F53" />
+                <item android:offset="0.58" android:color="#0E3834" />
+                <item android:offset="1.0" android:color="#081C24" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Subtle golden sunburst rays -->
+    <path android:fillColor="#18FFD43B" android:pathData="M54,54 L20,0 L34,0 Z" />
+    <path android:fillColor="#18FFD43B" android:pathData="M54,54 L74,0 L88,0 Z" />
+    <path android:fillColor="#14FFD43B" android:pathData="M54,54 L108,24 L108,42 Z" />
+    <path android:fillColor="#14FFD43B" android:pathData="M54,54 L108,68 L108,86 Z" />
+    <path android:fillColor="#14FFD43B" android:pathData="M54,54 L88,108 L70,108 Z" />
+    <path android:fillColor="#14FFD43B" android:pathData="M54,54 L38,108 L20,108 Z" />
+    <path android:fillColor="#14FFD43B" android:pathData="M54,54 L0,84 L0,66 Z" />
+    <path android:fillColor="#14FFD43B" android:pathData="M54,54 L0,40 L0,22 Z" />
+    <!-- Soft outer vignette border -->
+    <path android:strokeColor="#44F5B418" android:strokeWidth="2.5" android:fillColor="#00000000"
+        android:pathData="M14,14 H94 V94 H14 Z" />
+</vector>
