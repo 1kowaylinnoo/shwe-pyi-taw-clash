@@ -16,6 +16,7 @@ class GameView(
     private val voice: BurmeseVoice
 ) : SurfaceView(context), SurfaceHolder.Callback, Runnable {
 
+    private val stateLock = Any()
     private val grid = 18
     private var running = false
     private var thread: Thread? = null
@@ -76,6 +77,8 @@ class GameView(
         TroopType.SWORDSMAN to 10,
         TroopType.ARCHER to 8,
         TroopType.NGATETPYA to 6,
+        TroopType.SPEARMAN to 5,
+        TroopType.HEALER to 2,
         TroopType.FIRECART to 3,
         TroopType.ELEPHANT to 2
     )
@@ -151,6 +154,13 @@ class GameView(
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val waloneTypeface: Typeface by lazy {
+        try {
+            Typeface.createFromAsset(context.assets, "fonts/z06_walone_bold.ttf")
+        } catch (_: Exception) {
+            Typeface.DEFAULT_BOLD
+        }
+    }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.DEFAULT_BOLD
@@ -183,6 +193,7 @@ class GameView(
     private val icStarOn by lazy { loadIcon(R.drawable.ic_ui_star_on) }
     private val icStarOff by lazy { loadIcon(R.drawable.ic_ui_star_off) }
     private val icHorn by lazy { loadIcon(R.drawable.ic_ui_horn) }
+    private val icClock by lazy { loadIcon(R.drawable.ic_ui_clock) }
 
     private fun decodeHD(resId: Int): Bitmap {
         val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inScaled = false }
@@ -226,6 +237,8 @@ class GameView(
             TroopType.SWORDSMAN to decodeHD(R.drawable.spr_swordsman),
             TroopType.ARCHER to decodeHD(R.drawable.spr_archer),
             TroopType.NGATETPYA to decodeHD(R.drawable.spr_ngatetpya),
+            TroopType.SPEARMAN to decodeHD(R.drawable.spr_spearman),
+            TroopType.HEALER to decodeHD(R.drawable.spr_healer),
             TroopType.FIRECART to decodeHD(R.drawable.spr_firecart),
             TroopType.ELEPHANT to decodeHD(R.drawable.spr_elephant)
         )
@@ -234,6 +247,8 @@ class GameView(
     init {
         holder.addCallback(this)
         isFocusable = true
+        textPaint.typeface = waloneTypeface
+        leftTextPaint.typeface = waloneTypeface
         val saved = SaveManager.load(context)
         if (saved != null) {
             gold = saved.gold
@@ -269,7 +284,7 @@ class GameView(
         val maxHp = type.baseHp + (level - 1) * type.hpPerLv
         return Building(
             uid++, type, gx, gy, level, maxHp, maxHp,
-            stored = if (type.category == "resource") 60f else 0f
+            stored = 0f, prodTimer = if (type.category == "resource") 25f else 0f
         )
     }
 
@@ -455,10 +470,17 @@ class GameView(
             val nowNs = System.nanoTime()
             val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
             lastNs = nowNs
-            update(dt)
-            val c = holder.lockCanvas()
-            if (c != null) {
-                try { drawGame(c) } finally { holder.unlockCanvasAndPost(c) }
+            try {
+                synchronized(stateLock) { update(dt) }
+                val c = holder.lockCanvas()
+                if (c != null) {
+                    try {
+                        synchronized(stateLock) { drawGame(c) }
+                    } finally {
+                        holder.unlockCanvasAndPost(c)
+                    }
+                }
+            } catch (_: Exception) {
             }
         }
     }
@@ -501,7 +523,12 @@ class GameView(
         if (mode == "village") {
             for (b in villageBuildings) {
                 if (b.type.category == "resource") {
-                    b.stored = min(260f + b.level * 130f, b.stored + (9f + b.level * 3.8f) * rawDt)
+                    if (b.prodTimer > 0f) {
+                        b.prodTimer = max(0f, b.prodTimer - rawDt)
+                        val maxStore = 140f + b.level * 90f
+                        val ratio = ((45f - b.prodTimer) / 45f).coerceIn(0f, 1f)
+                        b.stored = maxStore * ratio
+                    }
                 }
             }
         } else if ((mode == "battle" || mode == "defend") && modal == null) {
@@ -534,6 +561,24 @@ class GameView(
                 if (u.swing > 0f) u.swing -= dt * 4.5f
                 if (u.timer > 0f) u.timer -= dt
 
+                if (u.type == TroopType.HEALER) {
+                    val injured = units.filter { it.id != u.id && it.hp > 0f && it.hp < it.maxHp }
+                        .minByOrNull { it.hp / it.maxHp }
+                    if (injured != null) {
+                        val dx = injured.gx - u.gx; val dy = injured.gy - u.gy
+                        val dist = hypot(dx, dy).coerceAtLeast(0.01f)
+                        u.facing = if (dx - dy >= 0f) 1f else -1f
+                        if (dist > u.type.range) {
+                            u.gx += (dx / dist) * u.type.speed * dt
+                            u.gy += (dy / dist) * u.type.speed * dt
+                        } else if (u.timer <= 0f) {
+                            u.timer = u.type.attackCd; u.swing = 1f
+                            injured.hp = min(injured.maxHp, injured.hp + u.type.dmg * 1.6f)
+                            burst(injured.gx, injured.gy, Color.rgb(112, 255, 168), 6)
+                        }
+                        continue
+                    }
+                }
                 var candidates = alive
                 if (u.type.pref == "resource") {
                     val r = alive.filter { it.type.category == "resource" || it.type == BuildingType.HALL }
@@ -864,13 +909,24 @@ class GameView(
             textPaint.color = Color.rgb(255, 243, 196); textPaint.textSize = 18f
             c.drawText("${b.level}", bx, by + 6f, textPaint)
         }
-        // Floating collect bubble using 3D SVG Vector icon (NO emoji!)
-        if (mode == "village" && b.type.category == "resource" && b.stored >= 20f) {
-            val by = py - tileW * 0.92f + sin(animTime * 3.5f + b.id) * 6f
-            paint.color = Color.rgb(255, 248, 226); c.drawCircle(px, by, 21f, paint)
-            strokePaint.color = if (b.type == BuildingType.GOLDMINE) Color.rgb(216, 144, 8) else Color.rgb(58, 140, 34)
-            strokePaint.strokeWidth = 3f; c.drawCircle(px, by, 21f, strokePaint)
-            drawIcon(c, if (b.type == BuildingType.GOLDMINE) icGold else icRice, px, by, 30f)
+        // Timed production ring OR ready collect bubble using 3D SVG Vector icons
+        if (mode == "village" && b.type.category == "resource") {
+            if (b.prodTimer <= 0f) {
+                val by = py - tileW * 0.92f + sin(animTime * 3.5f + b.id) * 6f
+                paint.style = Paint.Style.FILL
+                paint.color = Color.rgb(255, 248, 226); c.drawCircle(px, by, 22f, paint)
+                strokePaint.color = if (b.type == BuildingType.GOLDMINE) Color.rgb(216, 144, 8) else Color.rgb(58, 140, 34)
+                strokePaint.strokeWidth = 3.5f; c.drawCircle(px, by, 22f, strokePaint)
+                drawIcon(c, if (b.type == BuildingType.GOLDMINE) icGold else icRice, px, by, 31f)
+            } else {
+                val by = py - tileW * 0.88f
+                paint.style = Paint.Style.FILL
+                paint.color = Color.argb(200, 28, 18, 10)
+                c.drawRoundRect(px - 34f, by - 14f, px + 34f, by + 14f, 14f, 14f, paint)
+                drawIcon(c, icClock, px - 18f, by, 20f)
+                textPaint.color = Color.rgb(255, 232, 138); textPaint.textSize = 15f
+                c.drawText("${b.prodTimer.toInt()}s", px + 11f, by + 6f, textPaint)
+            }
         }
         if (b.hp < b.maxHp) {
             val bw = max(32f, tileW * 0.72f); val bx = px - bw / 2f; val by = py - tileW * 1.02f
@@ -1169,7 +1225,7 @@ class GameView(
             }
             val types = TroopType.values()
             val slotCount = types.size + 1
-            val trayW = min(viewW - 120f, 760f)
+            val trayW = min(viewW - 40f, 940f)
             val tx0 = (viewW - trayW) / 2f
             val bw = trayW / slotCount
             types.forEachIndexed { i, t ->
@@ -1345,7 +1401,7 @@ class GameView(
                 val types = TroopType.values()
                 val colW = (mw - 104f) / types.size
                 types.forEachIndexed { i, t ->
-                    val bx = left + 28f + i * (colW + 12f)
+                    val bx = left + 28f + i * (colW + 8f)
                     val by = top + 96f
                     val cnt = armyCounts[t] ?: 0
                     paint.style = Paint.Style.FILL; paint.color = Color.rgb(42, 82, 106)
@@ -1443,6 +1499,12 @@ class GameView(
     }
 
     private fun handleTap(x: Float, y: Float): Boolean {
+        synchronized(stateLock) {
+            return handleTapLocked(x, y)
+        }
+    }
+
+    private fun handleTapLocked(x: Float, y: Float): Boolean {
         if (modal != null) {
             val left = viewW * 0.08f; val right = viewW * 0.92f
             val top = viewH * 0.08f; val bottom = viewH * 0.92f
@@ -1512,7 +1574,7 @@ class GameView(
                     val types = TroopType.values()
                     val colW = (mw - 104f) / types.size
                     types.forEachIndexed { i, t ->
-                        val bx = left + 28f + i * (colW + 12f)
+                        val bx = left + 28f + i * (colW + 8f)
                         val by = top + 96f
                         if (x in bx..(bx + colW) && y in by..(by + 260f)) {
                             if (rice >= t.cost) {
@@ -1598,11 +1660,24 @@ class GameView(
                 x > viewW - 274f -> startDefenseTest()
                 x > viewW - 392f -> {
                     var sum = 0f
+                    var minWait = 999f
                     for (b in villageBuildings) {
-                        if (b.type == BuildingType.GOLDMINE) { gold = min(maxGoldStorage(), gold + b.stored); sum += b.stored; b.stored = 0f }
-                        if (b.type == BuildingType.RICEFIELD) { rice = min(maxRiceStorage(), rice + b.stored); sum += b.stored; b.stored = 0f }
+                        if (b.type.category == "resource") {
+                            if (b.prodTimer <= 0f) {
+                                if (b.type == BuildingType.GOLDMINE) gold = min(maxGoldStorage(), gold + b.stored)
+                                if (b.type == BuildingType.RICEFIELD) rice = min(maxRiceStorage(), rice + b.stored)
+                                sum += b.stored; b.stored = 0f; b.prodTimer = 45f
+                            } else {
+                                minWait = min(minWait, b.prodTimer)
+                            }
+                        }
                     }
-                    if (sum > 0f) { saveProgress(); SoundSynth.coin(); showToast("+${sum.toInt()} စုဆောင်းပြီး") }
+                    if (sum > 0f) {
+                        saveProgress(); SoundSynth.coin()
+                        showToast("+${sum.toInt()} စုဆောင်းပြီး (နောက်တစ်ကြိမ် 45s စောင့်ပါ)")
+                    } else if (minWait < 900f) {
+                        showToast("အသင့်မဖြစ်သေးပါ • နောက် ${minWait.toInt()}s စောင့်ပါ")
+                    }
                 }
             }
             return true
@@ -1611,7 +1686,7 @@ class GameView(
         // Battle troop tray
         if ((mode == "scout" || mode == "battle") && y >= viewH - 124f) {
             val types = TroopType.values(); val slotCount = types.size + 1
-            val trayW = min(viewW - 120f, 760f); val tx0 = (viewW - trayW) / 2f
+            val trayW = min(viewW - 40f, 940f); val tx0 = (viewW - trayW) / 2f
             if (x in tx0..(tx0 + trayW)) {
                 val idx = ((x - tx0) / (trayW / slotCount)).toInt().coerceIn(0, slotCount - 1)
                 if (idx < types.size) { selectedTroop = types[idx]; SoundSynth.tap() }

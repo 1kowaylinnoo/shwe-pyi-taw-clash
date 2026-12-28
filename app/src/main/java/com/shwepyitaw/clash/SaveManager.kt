@@ -90,6 +90,8 @@ object SaveManager {
                 TroopType.SWORDSMAN to 10,
                 TroopType.ARCHER to 8,
                 TroopType.NGATETPYA to 6,
+                TroopType.SPEARMAN to 5,
+                TroopType.HEALER to 2,
                 TroopType.FIRECART to 3,
                 TroopType.ELEPHANT to 2
             )

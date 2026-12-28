@@ -6,13 +6,14 @@ import android.speech.tts.TextToSpeech
 import java.util.Locale
 
 /**
- * Dual Audio Engine:
+ * Thread-safe Dual Audio Engine:
  * 1) 15 bundled 100% OFFLINE expressive Burmese narration MP3 clips (res/raw/vo_*.mp3)
  * 2) Seamless looping Myanmar-inspired Background Music (bgm_village / bgm_battle)
- *    with automatic volume ducking whenever voice narration plays!
+ *    with automatic volume ducking whenever voice narration plays.
  * 3) Optional Android TTS fallback for extra dynamic lines.
  */
 class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
+    private val mediaLock = Any()
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var voicePlayer: MediaPlayer? = null
@@ -42,44 +43,52 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
     fun isBurmeseReady(): Boolean = true
 
     fun playBgm(resId: Int) {
-        if (SoundSynth.muted || !enabled) {
-            stopBgm()
+        synchronized(mediaLock) {
+            if (SoundSynth.muted || !enabled) {
+                stopBgmLocked()
+                currentBgmRes = resId
+                return
+            }
+            if (currentBgmRes == resId && bgmPlayer != null) {
+                try {
+                    if (bgmPlayer?.isPlaying == false) bgmPlayer?.start()
+                } catch (_: Exception) {}
+                return
+            }
+            stopBgmLocked()
             currentBgmRes = resId
-            return
-        }
-        if (currentBgmRes == resId && bgmPlayer != null) {
             try {
-                if (bgmPlayer?.isPlaying == false) bgmPlayer?.start()
-            } catch (_: Exception) {}
-            return
-        }
-        stopBgm()
-        currentBgmRes = resId
-        try {
-            val mp = MediaPlayer.create(context.applicationContext, resId) ?: return
-            mp.isLooping = true
-            mp.setVolume(0.36f, 0.36f)
-            mp.start()
-            bgmPlayer = mp
-        } catch (_: Exception) {
+                val mp = MediaPlayer.create(context.applicationContext, resId) ?: return
+                mp.isLooping = true
+                mp.setVolume(0.36f, 0.36f)
+                mp.start()
+                bgmPlayer = mp
+            } catch (_: Exception) {
+            }
         }
     }
 
     fun setMuted(muted: Boolean) {
-        if (muted) {
-            stopClip()
-            try { bgmPlayer?.pause() } catch (_: Exception) {}
-        } else if (currentBgmRes != 0) {
-            playBgm(currentBgmRes)
+        synchronized(mediaLock) {
+            if (muted) {
+                stopClipLocked()
+                try { bgmPlayer?.pause() } catch (_: Exception) {}
+            } else if (currentBgmRes != 0) {
+                playBgm(currentBgmRes)
+            }
         }
     }
 
-    private fun duckBgm(ducked: Boolean) {
+    private fun duckBgmLocked(ducked: Boolean) {
         val v = if (ducked) 0.14f else 0.36f
         try { bgmPlayer?.setVolume(v, v) } catch (_: Exception) {}
     }
 
     fun stopBgm() {
+        synchronized(mediaLock) { stopBgmLocked() }
+    }
+
+    private fun stopBgmLocked() {
         try {
             bgmPlayer?.let {
                 if (it.isPlaying) it.stop()
@@ -90,30 +99,40 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
     }
 
     fun playClip(resId: Int) {
-        if (!enabled || SoundSynth.muted) return
-        stopClip()
-        try {
-            val mp = MediaPlayer.create(context.applicationContext, resId) ?: return
-            voicePlayer = mp
-            duckBgm(true)
-            mp.setOnCompletionListener {
-                duckBgm(false)
-                try { it.release() } catch (_: Exception) {}
-                if (voicePlayer === it) voicePlayer = null
+        synchronized(mediaLock) {
+            if (!enabled || SoundSynth.muted) return
+            stopClipLocked()
+            try {
+                val mp = MediaPlayer.create(context.applicationContext, resId) ?: return
+                voicePlayer = mp
+                duckBgmLocked(true)
+                mp.setOnCompletionListener {
+                    synchronized(mediaLock) {
+                        duckBgmLocked(false)
+                        try { it.release() } catch (_: Exception) {}
+                        if (voicePlayer === it) voicePlayer = null
+                    }
+                }
+                mp.setOnErrorListener { p, _, _ ->
+                    synchronized(mediaLock) {
+                        duckBgmLocked(false)
+                        try { p.release() } catch (_: Exception) {}
+                        if (voicePlayer === p) voicePlayer = null
+                    }
+                    true
+                }
+                mp.start()
+            } catch (_: Exception) {
+                duckBgmLocked(false)
             }
-            mp.setOnErrorListener { p, _, _ ->
-                duckBgm(false)
-                try { p.release() } catch (_: Exception) {}
-                if (voicePlayer === p) voicePlayer = null
-                true
-            }
-            mp.start()
-        } catch (_: Exception) {
-            duckBgm(false)
         }
     }
 
     fun stopClip() {
+        synchronized(mediaLock) { stopClipLocked() }
+    }
+
+    private fun stopClipLocked() {
         try {
             voicePlayer?.let {
                 if (it.isPlaying) it.stop()
@@ -121,7 +140,7 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
             }
         } catch (_: Exception) {}
         voicePlayer = null
-        duckBgm(false)
+        duckBgmLocked(false)
     }
 
     fun speak(line: String, forceFlush: Boolean = false) {
@@ -145,18 +164,22 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
     }
 
     fun stop() {
-        stopClip()
-        try { tts?.stop() } catch (_: Exception) {}
+        synchronized(mediaLock) {
+            stopClipLocked()
+            try { tts?.stop() } catch (_: Exception) {}
+        }
     }
 
     fun release() {
-        stopClip()
-        stopBgm()
-        try {
-            tts?.stop()
-            tts?.shutdown()
-        } catch (_: Exception) {}
-        tts = null
-        ttsReady = false
+        synchronized(mediaLock) {
+            stopClipLocked()
+            stopBgmLocked()
+            try {
+                tts?.stop()
+                tts?.shutdown()
+            } catch (_: Exception) {}
+            tts = null
+            ttsReady = false
+        }
     }
 }

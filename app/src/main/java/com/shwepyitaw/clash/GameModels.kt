@@ -39,6 +39,8 @@ enum class TroopType(
     SWORDSMAN("ဓားကိုင်", 25, 155f, 25f, 1.75f, 0.56f, 0.80f, "any"),
     ARCHER("လေးသည်", 35, 88f, 23f, 1.85f, 3.45f, 0.90f, "any"),
     NGATETPYA("ငတက်ပြား", 45, 105f, 28f, 2.65f, 0.52f, 0.60f, "resource", resMult = 2.3f),
+    SPEARMAN("လှံကိုင်", 40, 240f, 30f, 1.55f, 0.92f, 0.92f, "any"),
+    HEALER("ဆေးဆရာ", 60, 175f, 22f, 1.50f, 2.85f, 1.35f, "ally"),
     FIRECART("မီးဒုံးလှည်း", 65, 125f, 40f, 1.32f, 3.65f, 1.80f, "any", splash = 1.05f),
     ELEPHANT("ဆင်တပ်", 90, 560f, 52f, 1.16f, 0.75f, 1.28f, "defense", splash = 1.05f)
 }
@@ -56,7 +58,8 @@ data class Building(
     var hitFlash: Float = 0f,
     var recoil: Float = 0f,
     var angle: Float = 0.65f,
-    var healCd: Float = 1.6f
+    var healCd: Float = 1.6f,
+    var prodTimer: Float = 45f
 )
 
 data class TroopUnit(
