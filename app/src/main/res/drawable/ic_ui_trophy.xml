@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <!-- Handles -->
+    <path android:strokeColor="#C97B00" android:strokeWidth="4" android:fillColor="#00000000"
+        android:pathData="M13,12C7,12 6,21 14,23"/>
+    <path android:strokeColor="#C97B00" android:strokeWidth="4" android:fillColor="#00000000"
+        android:pathData="M35,12C41,12 42,21 34,23"/>
+    <!-- Pedestal wood base -->
+    <path android:fillColor="#4A2510" android:pathData="M14,39L34,39L36,44L12,44Z"/>
+    <path android:fillColor="#7A421C" android:pathData="M16,35L32,35L33,39L15,39Z"/>
+    <!-- Stem -->
+    <path android:fillColor="#C98008" android:pathData="M21,28L27,28L28,36L20,36Z"/>
+    <!-- Cup shadow -->
+    <path android:fillColor="#B86B00" android:pathData="M12,7L36,7L34,21C33,27 29,30 24,30C19,30 15,27 14,21Z"/>
+    <!-- Cup gold face -->
+    <path android:fillColor="#F7BE1E" android:pathData="M14,8L34,8L32,20C31,25 28,28 24,28C20,28 17,25 16,20Z"/>
+    <!-- Rim highlight -->
+    <path android:fillColor="#FFE578" android:pathData="M11,6L37,6L36,10L12,10Z"/>
+    <!-- Left glossy shine -->
+    <path android:fillColor="#A6FFFFFF" android:pathData="M16,11L20,11L20.5,24L17.5,21Z"/>
+</vector>

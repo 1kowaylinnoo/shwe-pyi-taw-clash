@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <!-- Walls -->
+    <path android:fillColor="#6E3B16" android:pathData="M9,21L39,21L39,42L9,42Z"/>
+    <path android:fillColor="#B86E2E" android:pathData="M11,22L37,22L37,40L11,40Z"/>
+    <!-- Door -->
+    <path android:fillColor="#3A1C0A" android:pathData="M20,28L28,28L28,40L20,40Z"/>
+    <!-- Awning stripes -->
+    <path android:fillColor="#C92A20" android:pathData="M6,18L42,18L40,25L8,25Z"/>
+    <path android:fillColor="#FFE8B3" android:pathData="M14,18L20,18L19,25L13,25Z"/>
+    <path android:fillColor="#FFE8B3" android:pathData="M28,18L34,18L33,25L27,25Z"/>
+    <!-- Golden roof peak -->
+    <path android:fillColor="#F5B418" android:pathData="M24,5L43,18L5,18Z"/>
+    <path android:fillColor="#FFE066" android:pathData="M24,5L24,18L7,18Z"/>
+</vector>

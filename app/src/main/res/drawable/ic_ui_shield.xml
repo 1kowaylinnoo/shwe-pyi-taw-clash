@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <!-- Outer golden rim -->
+    <path android:fillColor="#8C5400" android:pathData="M24,4L41,10L39,26C38,34 32,40 24,45C16,40 10,34 9,26L7,10Z"/>
+    <path android:fillColor="#F5B418" android:pathData="M24,5L39,10.5L37.5,25.5C36.5,32.5 31,38 24,43C17,38 11.5,32.5 10.5,25.5L9,10.5Z"/>
+    <!-- Inner royal navy/indigo shield face -->
+    <path android:fillColor="#2A4B7C" android:pathData="M24,9L35.5,13L34,25C33,30.5 29,35 24,39C19,35 15,30.5 14,25L12.5,13Z"/>
+    <!-- Left glossy half -->
+    <path android:fillColor="#4473B5" android:pathData="M24,9L24,39C19,35 15,30.5 14,25L12.5,13Z"/>
+    <!-- Gold central cross -->
+    <path android:fillColor="#FFE066" android:pathData="M22,12L26,12L26,35L22,35Z"/>
+    <path android:fillColor="#FFE066" android:pathData="M14,20L34,20L34,24L14,24Z"/>
+</vector>

@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#B88B44" android:pathData="M11,8L37,8C40,8 42,10 42,13L42,35C42,38 40,40 37,40L11,40C8,40 6,38 6,35L6,13C6,10 8,8 11,8Z"/>
+    <path android:fillColor="#F9EBC8" android:pathData="M12,11L36,11L36,37L12,37Z"/>
+    <path android:fillColor="#8C5E2A" android:pathData="M16,17L32,17L32,19.5L16,19.5Z"/>
+    <path android:fillColor="#8C5E2A" android:pathData="M16,23L30,23L30,25.5L16,25.5Z"/>
+    <!-- Red wax seal -->
+    <path android:fillColor="#C92A20" android:pathData="M30,28C27,28 25,30 25,33C25,36 27,38 30,38C33,38 35,36 35,33C35,30 33,28 30,28Z"/>
+    <path android:fillColor="#FF7A6B" android:pathData="M29,30C27.5,30 26.5,31 26.5,32.5C26.5,34 27.5,35 29,35Z"/>
+</vector>

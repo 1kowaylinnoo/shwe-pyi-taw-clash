@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <!-- Gold coins peeking out -->
+    <path android:fillColor="#F5B418" android:pathData="M16,13C16,10 19,8 22,8C25,8 28,10 28,13Z"/>
+    <path android:fillColor="#FFD84D" android:pathData="M24,14C24,11 27,9 30,9C33,9 35,11 35,14Z"/>
+    <!-- Sack body -->
+    <path android:fillColor="#8C521F" android:pathData="M15,15L33,15L30,19C38,24 41,31 38,38C36,42 30,43 24,43C18,43 12,42 10,38C7,31 10,24 18,19Z"/>
+    <path android:fillColor="#C47E35" android:pathData="M17,16L31,16L28,19C35,24 37,30 35,36C33,40 28,41 24,41C18,41 14,40 12,36C10,30 13,24 20,19Z"/>
+    <!-- Tie rope -->
+    <path android:fillColor="#FFD43B" android:pathData="M16,17L32,17L31,20L17,20Z"/>
+    <!-- Coin emblem on sack -->
+    <path android:fillColor="#FFE066" android:pathData="M24,25C20.5,25 18,27.5 18,31C18,34.5 20.5,37 24,37C27.5,37 30,34.5 30,31C30,27.5 27.5,25 24,25Z"/>
+    <path android:fillColor="#C97B00" android:pathData="M24,27.5L26.5,31L24,34.5L21.5,31Z"/>
+</vector>

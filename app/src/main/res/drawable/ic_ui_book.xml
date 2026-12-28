@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <!-- Leather cover -->
+    <path android:fillColor="#6E1D14" android:pathData="M4,12L24,16L44,12L44,39L24,43L4,39Z"/>
+    <!-- Left page -->
+    <path android:fillColor="#FFF4D6" android:pathData="M7,13L23,17L23,39L7,35Z"/>
+    <!-- Right page -->
+    <path android:fillColor="#F0DFB4" android:pathData="M41,13L25,17L25,39L41,35Z"/>
+    <!-- Gold bookmark -->
+    <path android:fillColor="#F5B418" android:pathData="M29,16L33,15L33,32L31,29L29,32Z"/>
+    <!-- Text lines -->
+    <path android:fillColor="#8C5E2A" android:pathData="M10,19L20,21.5L20,23.5L10,21Z"/>
+    <path android:fillColor="#8C5E2A" android:pathData="M10,25L20,27.5L20,29.5L10,27Z"/>
+</vector>

@@ -1,17 +1,20 @@
 package com.shwepyitaw.clash
 
 import android.content.Context
+import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
 import java.util.Locale
 
 /**
- * Android Native Burmese Voice / Narration Engine (TextToSpeech).
- * Supports both dramatic story narration (slower, deeper cadence) and punchy battle cries.
- * Gracefully keeps subtitle text available even when my-MM voice data is not installed.
+ * Dual-mode Burmese Voice Engine:
+ * 1) Bundled 100% OFFLINE studio-narrated Burmese MP3 clips (res/raw/vo_*.mp3) via MediaPlayer.
+ *    Always works offline with ZERO dependency on phone TTS voice packs!
+ * 2) Optional Android TTS fallback for extra dynamic lines when my-MM voice data is installed.
  */
-class BurmeseVoice(context: Context) : TextToSpeech.OnInitListener {
+class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
-    private var ready = false
+    private var ttsReady = false
+    private var player: MediaPlayer? = null
     var enabled: Boolean = true
 
     init {
@@ -24,20 +27,50 @@ class BurmeseVoice(context: Context) : TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            val myLocale = Locale("my", "MM")
-            val res = tts?.setLanguage(myLocale)
-            ready = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED
+            val res = tts?.setLanguage(Locale("my", "MM"))
+            ttsReady = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED
             tts?.setSpeechRate(0.95f)
             tts?.setPitch(0.94f)
         } else {
-            ready = false
+            ttsReady = false
         }
     }
 
-    fun isBurmeseReady(): Boolean = ready
+    fun isBurmeseReady(): Boolean = true // Offline MP3 voice packs are bundled in res/raw!
+
+    fun playClip(resId: Int) {
+        if (!enabled || SoundSynth.muted) return
+        stopClip()
+        try {
+            val mp = MediaPlayer.create(context.applicationContext, resId) ?: return
+            player = mp
+            mp.setOnCompletionListener {
+                try { it.release() } catch (_: Exception) {}
+                if (player === it) player = null
+            }
+            mp.setOnErrorListener { p, _, _ ->
+                try { p.release() } catch (_: Exception) {}
+                if (player === p) player = null
+                true
+            }
+            mp.start()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun stopClip() {
+        try {
+            player?.let {
+                if (it.isPlaying) it.stop()
+                it.release()
+            }
+        } catch (_: Exception) {
+        }
+        player = null
+    }
 
     fun speak(line: String, forceFlush: Boolean = false) {
-        if (!enabled || !ready || SoundSynth.muted) return
+        if (!enabled || !ttsReady || SoundSynth.muted) return
         try {
             tts?.setSpeechRate(1.04f)
             tts?.setPitch(0.98f)
@@ -48,7 +81,7 @@ class BurmeseVoice(context: Context) : TextToSpeech.OnInitListener {
     }
 
     fun speakNarrator(line: String, forceFlush: Boolean = true) {
-        if (!enabled || !ready || SoundSynth.muted) return
+        if (!enabled || !ttsReady || SoundSynth.muted) return
         try {
             tts?.setSpeechRate(0.92f)
             tts?.setPitch(0.90f)
@@ -59,19 +92,18 @@ class BurmeseVoice(context: Context) : TextToSpeech.OnInitListener {
     }
 
     fun stop() {
-        try {
-            tts?.stop()
-        } catch (_: Exception) {
-        }
+        stopClip()
+        try { tts?.stop() } catch (_: Exception) {}
     }
 
     fun release() {
+        stopClip()
         try {
             tts?.stop()
             tts?.shutdown()
         } catch (_: Exception) {
         }
         tts = null
-        ready = false
+        ttsReady = false
     }
 }

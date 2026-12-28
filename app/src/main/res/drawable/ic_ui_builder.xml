@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <!-- Teak wooden handle -->
+    <path android:fillColor="#5C3216" android:pathData="M11,39L28,20L32,24L15,43Z"/>
+    <path android:fillColor="#9A5C2A" android:pathData="M12,38L27,21L29.5,23.5L14.5,40.5Z"/>
+    <!-- Steel hammer head -->
+    <path android:fillColor="#4A5568" android:pathData="M19,12L29,4L41,16L31,24Z"/>
+    <path android:fillColor="#8C9BB0" android:pathData="M21,12L29,6L38,15L30,21Z"/>
+    <path android:fillColor="#C8D6E5" android:pathData="M23,12L29,8L34,13L28,17Z"/>
+    <!-- Brass band -->
+    <path android:fillColor="#F5B418" android:pathData="M24,18L29,13L34,18L29,23Z"/>
+</vector>

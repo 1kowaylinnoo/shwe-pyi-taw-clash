@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <!-- Sword 1 (back-right) -->
+    <path android:fillColor="#7B8C9E" android:pathData="M38,6L42,6L42,11L20,33L15,28Z"/>
+    <path android:fillColor="#DCE6F0" android:pathData="M39,7L41,7L41,10L19,31L17,29Z"/>
+    <path android:fillColor="#C98008" android:pathData="M11,26L22,37L19,40L8,29Z"/>
+    <path android:fillColor="#5C2D12" android:pathData="M9,33L15,39L10,43L5,38Z"/>
+    <!-- Sword 2 (front-left) -->
+    <path android:fillColor="#7B8C9E" android:pathData="M6,6L10,6L33,28L28,33L6,11Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M7,7L9,7L31,29L29,31L7,10Z"/>
+    <path android:fillColor="#F5B418" android:pathData="M26,37L37,26L40,29L29,40Z"/>
+    <path android:fillColor="#6E1D14" android:pathData="M33,39L39,33L43,38L38,43Z"/>
+</vector>

@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <!-- Outer dark emerald rim -->
+    <path android:fillColor="#085936" android:pathData="M15,7L33,7L43,19L24,43L5,19Z"/>
+    <!-- Lower left dark facet -->
+    <path android:fillColor="#118C54" android:pathData="M7,19L17,19L24,40Z"/>
+    <!-- Lower right mid facet -->
+    <path android:fillColor="#0D7043" android:pathData="M41,19L31,19L24,40Z"/>
+    <!-- Lower center bright facet -->
+    <path android:fillColor="#25C97B" android:pathData="M17,19L31,19L24,40Z"/>
+    <!-- Top left facet -->
+    <path android:fillColor="#5DF2AA" android:pathData="M16,9L24,9L17,19L7,19Z"/>
+    <!-- Top center table facet -->
+    <path android:fillColor="#38E08F" android:pathData="M18,9L30,9L31,19L17,19Z"/>
+    <!-- Top right facet -->
+    <path android:fillColor="#1BB56B" android:pathData="M24,9L32,9L41,19L31,19Z"/>
+    <!-- Specular crystal glint -->
+    <path android:fillColor="#D9FFFFFF" android:pathData="M16,10L23,10L19,17L12,17Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M34,12L36,15L39,16L36,17L34,20L32,17L29,16L32,15Z"/>
+</vector>

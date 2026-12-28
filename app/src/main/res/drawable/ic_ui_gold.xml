@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <!-- Outer shadow rim -->
+    <path android:fillColor="#6E3B00" android:pathData="M24,6C13.5,6 5,14.3 5,24.5C5,34.7 13.5,43 24,43C34.5,43 43,34.7 43,24.5C43,14.3 34.5,6 24,6Z"/>
+    <!-- 3D coin thickness bottom edge -->
+    <path android:fillColor="#B86B00" android:pathData="M24,5C13.5,5 5,13.5 5,24C5,34.5 13.5,43 24,43C34.5,43 43,34.5 43,24C43,13.5 34.5,5 24,5Z"/>
+    <!-- Main metallic gold face -->
+    <path android:fillColor="#F5B418" android:pathData="M24,5C14.1,5 6,13.1 6,23C6,32.9 14.1,41 24,41C33.9,41 42,32.9 42,23C42,13.1 33.9,5 24,5Z"/>
+    <!-- Inner raised ring -->
+    <path android:fillColor="#FFD84D" android:pathData="M24,9C16.3,9 10,15.3 10,23C10,30.7 16.3,37 24,37C31.7,37 38,30.7 38,23C38,15.3 31.7,9 24,9Z"/>
+    <!-- Inner recessed circle -->
+    <path android:fillColor="#E0940A" android:pathData="M24,11.5C17.7,11.5 12.5,16.7 12.5,23C12.5,29.3 17.7,34.5 24,34.5C30.3,34.5 35.5,29.3 35.5,23C35.5,16.7 30.3,11.5 24,11.5Z"/>
+    <!-- Inner face highlight -->
+    <path android:fillColor="#FFCB2B" android:pathData="M24,13C18.5,13 14,17.5 14,23C14,28.5 18.5,33 24,33C29.5,33 34,28.5 34,23C34,17.5 29.5,13 24,13Z"/>
+    <!-- Royal Myanmar diamond emblem -->
+    <path android:fillColor="#FFF0A8" android:pathData="M24,15L30,23L24,31L18,23Z"/>
+    <path android:fillColor="#D98200" android:pathData="M24,18L27.5,23L24,28L20.5,23Z"/>
+    <!-- Glossy top specular arc -->
+    <path android:fillColor="#99FFFFFF" android:pathData="M14,13C17,9.8 20.5,8.5 24.5,8.5C27.5,8.5 30,9.5 32,11C28,10.5 21,11.5 14,16Z"/>
+</vector>

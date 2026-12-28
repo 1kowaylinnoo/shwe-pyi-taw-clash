@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <!-- Ground shadow -->
+    <path android:fillColor="#44000000" android:pathData="M5,39C5,36 13,34 24,34C35,34 43,36 43,39C43,42 35,44 24,44C13,44 5,42 5,39Z"/>
+    <!-- Main tent canvas -->
+    <path android:fillColor="#A6221B" android:pathData="M24,9L42,38L6,38Z"/>
+    <path android:fillColor="#DB3A2F" android:pathData="M24,9L24,38L8,38Z"/>
+    <!-- Tent stripes -->
+    <path android:fillColor="#FCE6B8" android:pathData="M24,9L16,38L12,38Z"/>
+    <path android:fillColor="#F0D090" android:pathData="M24,9L32,38L36,38Z"/>
+    <!-- Dark entrance -->
+    <path android:fillColor="#2B140C" android:pathData="M24,23L30,38L18,38Z"/>
+    <!-- Golden spire pole -->
+    <path android:fillColor="#FFD43B" android:pathData="M23,3L25,3L25,11L23,11Z"/>
+    <path android:fillColor="#FFE882" android:pathData="M24,2L27,6L24,10L21,6Z"/>
+</vector>
