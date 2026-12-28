@@ -43,28 +43,30 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
     fun isBurmeseReady(): Boolean = true
 
     fun playBgm(resId: Int) {
-        synchronized(mediaLock) {
-            if (SoundSynth.muted || !enabled) {
-                stopBgmLocked()
-                currentBgmRes = resId
-                return
-            }
-            if (currentBgmRes == resId && bgmPlayer != null) {
-                try {
-                    if (bgmPlayer?.isPlaying == false) bgmPlayer?.start()
-                } catch (_: Exception) {}
-                return
-            }
+        synchronized(mediaLock) { playBgmLocked(resId) }
+    }
+
+    private fun playBgmLocked(resId: Int) {
+        if (SoundSynth.muted || !enabled) {
             stopBgmLocked()
             currentBgmRes = resId
+            return
+        }
+        if (currentBgmRes == resId && bgmPlayer != null) {
             try {
-                val mp = MediaPlayer.create(context.applicationContext, resId) ?: return
-                mp.isLooping = true
-                mp.setVolume(0.36f, 0.36f)
-                mp.start()
-                bgmPlayer = mp
-            } catch (_: Exception) {
-            }
+                if (bgmPlayer?.isPlaying == false) bgmPlayer?.start()
+            } catch (_: Exception) {}
+            return
+        }
+        stopBgmLocked()
+        currentBgmRes = resId
+        try {
+            val mp = MediaPlayer.create(context.applicationContext, resId) ?: return
+            mp.isLooping = true
+            mp.setVolume(0.36f, 0.36f)
+            mp.start()
+            bgmPlayer = mp
+        } catch (_: Exception) {
         }
     }
 
@@ -74,7 +76,7 @@ class BurmeseVoice(private val context: Context) : TextToSpeech.OnInitListener {
                 stopClipLocked()
                 try { bgmPlayer?.pause() } catch (_: Exception) {}
             } else if (currentBgmRes != 0) {
-                playBgm(currentBgmRes)
+                playBgmLocked(currentBgmRes)
             }
         }
     }

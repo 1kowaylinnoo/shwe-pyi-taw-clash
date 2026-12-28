@@ -1498,11 +1498,8 @@ class GameView(
         }
     }
 
-    private fun handleTap(x: Float, y: Float): Boolean {
-        synchronized(stateLock) {
-            return handleTapLocked(x, y)
-        }
-    }
+    private fun handleTap(x: Float, y: Float): Boolean =
+        synchronized(stateLock) { handleTapLocked(x, y) }
 
     private fun handleTapLocked(x: Float, y: Float): Boolean {
         if (modal != null) {
