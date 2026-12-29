@@ -287,6 +287,15 @@ class GameView(
     private val icMapStatue by lazy { loadIcon(R.drawable.ic_map_statue) }
     private val icMapShrine by lazy { loadIcon(R.drawable.ic_map_shrine) }
     private val icMapRockCluster by lazy { loadIcon(R.drawable.ic_map_rock_cluster) }
+    private val icMapCenter by lazy { loadIcon(R.drawable.ic_map_center) }
+    private val icMapBridge by lazy { loadIcon(R.drawable.ic_map_bridge) }
+    private val icMapWell by lazy { loadIcon(R.drawable.ic_map_well) }
+
+    private fun totalArmyPower(): Int = TroopType.values().sumOf { t ->
+        val cnt = armyCounts[t] ?: 0
+        val lv = troopLevels[t] ?: 1
+        (cnt * (t.dps + t.hp * 0.15f) * (1f + (lv - 1) * 0.22f)).toInt()
+    }
 
     // Pure color-tint armor/architecture evolution filters (Level 1 -> Level 5)
     private val lvTintFilters = arrayOf(
@@ -1770,6 +1779,12 @@ class GameView(
         paint.style = Paint.Style.FILL; paint.color = Color.argb(56, 255, 224, 96)
         c.drawCircle(shX, shY - 16f, 26f + sin(animTime * 3.2f) * 4f, paint)
         drawIcon(c, icMapShrine, shX, shY - 12f, tileW * 0.72f)
+        val (brX, brY) = gridToScreen(4.1f, grid + 0.78f)
+        drawIcon(c, icMapBridge, brX, brY - 6f, tileW * 0.96f)
+        val (wlX, wlY) = gridToScreen(6.5f, 6.5f)
+        paint.style = Paint.Style.FILL; paint.color = Color.argb(46, 86, 212, 248)
+        c.drawCircle(wlX, wlY - 6f, 20f + sin(animTime * 3.8f) * 3f, paint)
+        drawIcon(c, icMapWell, wlX, wlY - 10f, tileW * 0.68f)
         val rockSpots = listOf(-1.6f to 2.2f, grid + 1.55f to 3.4f, 1.8f to grid + 1.65f, grid + 1.4f to grid + 1.25f)
         rockSpots.forEach { (rx, ry) ->
             val (rpx, rpy) = gridToScreen(rx, ry)
@@ -1981,6 +1996,7 @@ class GameView(
             drawIconButton(c, 90f, 76f, 58f, 54f, Color.rgb(86, 48, 18), Color.rgb(138, 82, 34), icScroll)
             drawTextButton(c, 158f, 76f, 134f, 54f, Color.rgb(122, 42, 22), "ဇာတ်", icBook)
             drawIconButton(c, 302f, 76f, 58f, 54f, Color.rgb(54, 58, 72), Color.rgb(92, 102, 128), icSettings, null, 1f, animTime * 18f)
+            drawIconButton(c, 370f, 76f, 58f, 54f, Color.rgb(28, 78, 86), Color.rgb(52, 128, 138), icMapCenter, null, 1f, 0f)
 
             // Right: Glossy CoC Gold / Rice / Gem progress bars with animated vector icon pops
             val barW = min(290f, viewW * 0.24f)
@@ -2260,7 +2276,7 @@ class GameView(
                 }
             }
             "army" -> {
-                c.drawText("စစ်တပ်စခန်း (လေ့ကျင့် & Level မြှင့်)", viewW / 2f, top + 48f, textPaint)
+                c.drawText("စစ်တပ်စခန်း • စစ်အင်အား ${totalArmyPower()}", viewW / 2f, top + 48f, textPaint)
                 val types = TroopType.values()
                 val colW = (mw - 104f) / types.size
                 types.forEachIndexed { i, t ->
@@ -2593,6 +2609,7 @@ class GameView(
             if (x in 90f..148f && y in 76f..130f) { modal = "missions"; SoundSynth.tap(); return true }
             if (x in 158f..292f && y in 76f..130f) { modal = "chapters"; SoundSynth.tap(); return true }
             if (x in 302f..360f && y in 76f..130f) { resetConfirm = false; modal = "settings"; SoundSynth.tap(); return true }
+            if (x in 370f..428f && y in 76f..130f) { panX = 0f; panY = 0f; zoom = 1.25f; recalcCamera(); SoundSynth.tap(); showToast("မြေပုံ ဗဟိုသို့ ပြန်ချိန်ပြီး"); return true }
         } else if (y <= 92f) {
             battleSpeed = if (battleSpeed == 1) 2 else 1
             SoundSynth.tap(); return true
@@ -2616,7 +2633,8 @@ class GameView(
                             if (gold >= cost && sb.level < 5) {
                                 gold -= cost; sb.level++
                                 sb.maxHp = sb.type.baseHp + (sb.level - 1) * sb.type.hpPerLv; sb.hp = sb.maxHp
-                                saveProgress(); SoundSynth.build(); burst(sb.gx + 0.5f, sb.gy + 0.5f, Color.YELLOW, 14)
+                                saveProgress(); SoundSynth.build(); burst(sb.gx + 0.5f, sb.gy + 0.5f, tierColor(sb.level), 18)
+                                shockwaves.add(Shockwave(sb.gx + 0.5f, sb.gy + 0.5f, 2.2f, tierColor(sb.level), 0f))
                                 showToast("${sb.type.displayName} Lv.${sb.level}")
                                 narrate("ဦးပေါ်ဦး", "${sb.type.displayName} အဆင့် ${sb.level} (${tierName(sb.level)}) သို့ မြှင့်တင်ပြီးပါပြီ! ရွှေပြည်တော် ပိုမိုခိုင်ခံ့လာပါပြီ။", 4.5f, null)
                             } else showToast("ရွှေမလုံလောက်ပါ / အမြင့်ဆုံးအဆင့်")
@@ -2707,7 +2725,27 @@ class GameView(
                 }
                 return true
             }
-            selectedBuildingId = villageBuildings.find { it.gx == tx && it.gy == ty }?.id
+            val tappedB = villageBuildings.find { it.gx == tx && it.gy == ty }
+            if (tappedB != null && tappedB.type.category == "resource" && tappedB.prodTimer <= 0f) {
+                val gained = tappedB.stored.toInt()
+                if (tappedB.type == BuildingType.GOLDMINE) {
+                    gold = min(maxGoldStorage(), gold + tappedB.stored)
+                    goldPop = 1f
+                    floatPopups.add(FloatPopup(tappedB.gx + 0.5f, tappedB.gy + 0.2f, "+$gained", Color.rgb(255, 224, 72), 1.4f, 1.4f))
+                    burst(tappedB.gx + 0.5f, tappedB.gy + 0.5f, Color.rgb(255, 218, 66), 10)
+                } else {
+                    rice = min(maxRiceStorage(), rice + tappedB.stored)
+                    ricePop = 1f
+                    floatPopups.add(FloatPopup(tappedB.gx + 0.5f, tappedB.gy + 0.2f, "+$gained", Color.rgb(138, 240, 88), 1.4f, 1.4f))
+                    burst(tappedB.gx + 0.5f, tappedB.gy + 0.5f, Color.rgb(132, 232, 86), 10)
+                }
+                tappedB.stored = 0f; tappedB.prodTimer = 45f
+                saveProgress(); SoundSynth.coin()
+                showToast("${tappedB.type.displayName} +$gained စုဆောင်းပြီး!")
+                selectedBuildingId = tappedB.id
+                return true
+            }
+            selectedBuildingId = tappedB?.id
             SoundSynth.tap()
         } else if (mode == "scout" || mode == "battle") {
             if (tx in 3..14 && ty in 3..14) { showToast("အပြင်ဘက်ဇုန်တွင်သာ တပ်ချနိုင်သည်"); return true }
