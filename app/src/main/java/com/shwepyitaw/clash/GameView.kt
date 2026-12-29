@@ -290,6 +290,9 @@ class GameView(
     private val icMapCenter by lazy { loadIcon(R.drawable.ic_map_center) }
     private val icMapBridge by lazy { loadIcon(R.drawable.ic_map_bridge) }
     private val icMapWell by lazy { loadIcon(R.drawable.ic_map_well) }
+    private val icMapCampfire by lazy { loadIcon(R.drawable.ic_map_campfire) }
+    private val icMapFlagpole by lazy { loadIcon(R.drawable.ic_map_flagpole) }
+    private val icMapFountain by lazy { loadIcon(R.drawable.ic_map_fountain) }
 
     private fun totalArmyPower(): Int = TroopType.values().sumOf { t ->
         val cnt = armyCounts[t] ?: 0
@@ -1337,12 +1340,16 @@ class GameView(
                 drawIcon(c, if (b.type == BuildingType.GOLDMINE) icGold else icRice, px, by, 31f)
             } else {
                 val by = py - tileW * 0.88f
+                val fillRatio = ((45f - b.prodTimer) / 45f).coerceIn(0f, 1f)
                 paint.style = Paint.Style.FILL
-                paint.color = Color.argb(200, 28, 18, 10)
-                c.drawRoundRect(px - 34f, by - 14f, px + 34f, by + 14f, 14f, 14f, paint)
-                drawIcon(c, icClock, px - 18f, by, 20f)
-                textPaint.color = Color.rgb(255, 232, 138); textPaint.textSize = 15f
-                c.drawText("${b.prodTimer.toInt()}s", px + 11f, by + 6f, textPaint)
+                paint.color = Color.argb(215, 28, 18, 10)
+                c.drawRoundRect(px - 38f, by - 15f, px + 38f, by + 15f, 15f, 15f, paint)
+                val barCol = if (b.type == BuildingType.GOLDMINE) Color.rgb(255, 212, 66) else Color.rgb(118, 224, 72)
+                paint.color = barCol
+                c.drawRoundRect(px - 32f, by + 9f, px - 32f + 64f * fillRatio, by + 12.5f, 2f, 2f, paint)
+                drawIcon(c, icClock, px - 20f, by - 1f, 19f)
+                textPaint.color = Color.rgb(255, 238, 156); textPaint.textSize = 15f
+                c.drawText("${b.prodTimer.toInt()}s", px + 10f, by + 4f, textPaint)
             }
         }
         if (b.hp < b.maxHp) {
@@ -1785,6 +1792,26 @@ class GameView(
         paint.style = Paint.Style.FILL; paint.color = Color.argb(46, 86, 212, 248)
         c.drawCircle(wlX, wlY - 6f, 20f + sin(animTime * 3.8f) * 3f, paint)
         drawIcon(c, icMapWell, wlX, wlY - 10f, tileW * 0.68f)
+        // Crackling Army Campfire with rising embers
+        val (cfX, cfY) = gridToScreen(10.5f, 6.5f)
+        val cfPulse = 1f + sin(animTime * 8.5f) * 0.16f
+        paint.style = Paint.Style.FILL; paint.color = Color.argb(68, 255, 138, 34)
+        c.drawCircle(cfX, cfY - 8f, 22f * cfPulse, paint)
+        drawIconAnimated(c, icMapCampfire, cfX, cfY - 6f, tileW * 0.56f, 1f + sin(animTime * 6f) * 0.04f, 0f)
+        // Royal Myanmar Flagpole waving gently beside the Town Hall plaza
+        val (fpX, fpY) = gridToScreen(7.4f, 10.6f)
+        drawIconAnimated(c, icMapFlagpole, fpX, fpY - 18f, tileW * 0.78f, 1f, sin(animTime * 3.4f) * 2.5f)
+        // Golden Royal Lotus Fountain with splashing mist halo
+        val (fnX, fnY) = gridToScreen(9.6f, 10.6f)
+        paint.style = Paint.Style.FILL; paint.color = Color.argb(54, 124, 224, 248)
+        c.drawCircle(fnX, fnY - 10f, 22f + sin(animTime * 4.4f) * 3f, paint)
+        drawIconAnimated(c, icMapFountain, fnX, fnY - 10f, tileW * 0.72f, 1f + sin(animTime * 5f) * 0.03f, 0f)
+        // Ambient coastal moat water fish ripples around the pier
+        val (fr1x, fr1y) = gridToScreen(6.8f, grid + 1.55f)
+        val ripT = (animTime * 0.7f) % 1f
+        strokePaint.color = Color.argb(((1f - ripT) * 110).toInt(), 218, 250, 255); strokePaint.strokeWidth = 2.2f
+        val rW = 8f + ripT * 28f
+        c.drawOval(fr1x - rW, fr1y - rW * 0.36f, fr1x + rW, fr1y + rW * 0.36f, strokePaint)
         val rockSpots = listOf(-1.6f to 2.2f, grid + 1.55f to 3.4f, 1.8f to grid + 1.65f, grid + 1.4f to grid + 1.25f)
         rockSpots.forEach { (rx, ry) ->
             val (rpx, rpy) = gridToScreen(rx, ry)
@@ -1820,7 +1847,20 @@ class GameView(
 
         forestRing.filter { it.gx + it.gy < grid }.forEach { drawTree(c, it) }
         drawWallConnectors(c)
-        activeBuildings().sortedBy { it.gx + it.gy }.forEach { drawBuilding(c, it) }
+        activeBuildings().sortedBy { it.gx + it.gy }.forEach { b ->
+            drawBuilding(c, b)
+            if (b.hp <= 0f && (mode == "battle" || mode == "defend")) {
+                val (rx, ry) = gridToScreen(b.gx + 0.5f, b.gy + 0.5f)
+                val rise = (animTime * 22f + b.id * 9f) % 34f
+                paint.style = Paint.Style.FILL; paint.color = Color.argb(((1f - rise / 34f) * 95).toInt(), 88, 82, 78)
+                c.drawCircle(rx + sin(animTime * 2.5f + b.id) * 6f, ry - rise, 7f + rise * 0.18f, paint)
+            } else if (mode == "village" && b.type == BuildingType.GOLDMINE && b.prodTimer > 0f) {
+                val (gx0, gy0) = gridToScreen(b.gx + 0.5f, b.gy + 0.3f)
+                val lift = (animTime * 18f + b.id * 11f) % 28f
+                paint.style = Paint.Style.FILL; paint.color = Color.argb(((1f - lift / 28f) * 165).toInt(), 255, 224, 88)
+                c.drawCircle(gx0 + sin(animTime * 3.5f + b.id) * 8f, gy0 - tileW * 0.3f - lift, 3.2f, paint)
+            }
+        }
         if (mode == "village") villagers.forEach { drawVillager(c, it) }
         units.forEach { drawUnit(c, it) }
         forestRing.filter { it.gx + it.gy >= grid }.forEach { drawTree(c, it) }
@@ -2015,9 +2055,11 @@ class GameView(
             c.drawRoundRect(hx, 14f, hx + hudW, 88f, 24f, 24f, paint)
             strokePaint.color = Color.rgb(245, 184, 46); strokePaint.strokeWidth = 3f
             c.drawRoundRect(hx, 14f, hx + hudW, 88f, 24f, 24f, strokePaint)
-            textPaint.color = Color.rgb(255, 234, 145); textPaint.textSize = 23f
+            val urgent = (mode == "battle" || mode == "defend") && battleTimer < 20f
+            textPaint.color = if (urgent && ((animTime * 5f).toInt() % 2 == 0)) Color.rgb(255, 96, 72) else Color.rgb(255, 234, 145)
+            textPaint.textSize = if (urgent) 25f else 23f
             val title = if (mode == "scout") "အခန်း ${ch.chapterNo}: ${camp.name} • Gold ${camp.goldLoot} / Rice ${camp.riceLoot}"
-                else "${if (mode == "defend") "ကာကွယ်" else camp.name} • ${battlePct}% • ${battleTimer.toInt()}s • ${battleSpeed}x"
+                else "${if (mode == "defend") "ကာကွယ်" else camp.name} • ${battlePct}% • တပ် ${units.size} • ${battleTimer.toInt()}s • ${battleSpeed}x"
             c.drawText(title, viewW / 2f, 46f, textPaint)
             drawStars(c, battleStars, 3, viewW / 2f, 69f, 26f, 8f)
         }
@@ -2072,6 +2114,12 @@ class GameView(
                 if (sb != null) {
                     val sy = viewH - 86f
                     val bw = 540f; val sx = (viewW - bw) / 2f
+                    paint.style = Paint.Style.FILL; paint.color = Color.argb(228, 30, 18, 10)
+                    c.drawRoundRect(sx + 60f, sy - 44f, sx + bw - 60f, sy - 8f, 18f, 18f, paint)
+                    strokePaint.color = tierColor(sb.level); strokePaint.strokeWidth = 2.4f
+                    c.drawRoundRect(sx + 60f, sy - 44f, sx + bw - 60f, sy - 8f, 18f, 18f, strokePaint)
+                    textPaint.color = tierColor(sb.level); textPaint.textSize = 18f
+                    c.drawText("${sb.type.displayName} • Lv.${sb.level} ${tierName(sb.level)} • HP ${sb.maxHp.toInt()}", sx + bw / 2f, sy - 20f, textPaint)
                     drawTextButton(c, sx, sy, 236f, 68f, Color.rgb(212, 142, 20), "အဆင့်မြှင့် (${sb.type.upgBase * sb.level})", icGold)
                     drawTextButton(c, sx + 248f, sy, 140f, 68f, Color.rgb(58, 92, 136), "ရွှေ့မည်")
                     if (sb.type != BuildingType.HALL) {
@@ -2366,6 +2414,20 @@ class GameView(
                 drawTextButton(c, left + 40f + colW + 28f, top + 382f, colW, 76f, if (resetConfirm) Color.rgb(212, 36, 28) else Color.rgb(92, 42, 42), resetLabel)
             }
             "result" -> {
+                if (battleStars >= 1) {
+                    drawIconAnimated(c, icEvoHalo, viewW / 2f, top + 124f, 180f, 1f + sin(animTime * 4f) * 0.06f, animTime * 24f)
+                    paint.style = Paint.Style.FILL
+                    for (ci in 0 until 16) {
+                        val cx0 = left + 40f + ((ci * 137) % max(120, (mw - 80f).toInt())).toFloat()
+                        val cy0 = top + 30f + ((animTime * (42f + (ci % 4) * 18f) + ci * 53f) % (bottom - top - 160f))
+                        paint.color = when (ci % 3) {
+                            0 -> Color.rgb(255, 214, 66)
+                            1 -> Color.rgb(255, 96, 72)
+                            else -> Color.rgb(88, 224, 152)
+                        }
+                        c.drawCircle(cx0, cy0, 4.5f, paint)
+                    }
+                }
                 c.drawText(lastResultTitle, viewW / 2f, top + 64f, textPaint)
                 drawStars(c, battleStars, 3, viewW / 2f, top + 124f, 52f, 16f)
                 textPaint.textSize = 26f; textPaint.color = Color.rgb(66, 36, 18)
@@ -2634,7 +2696,8 @@ class GameView(
                                 gold -= cost; sb.level++
                                 sb.maxHp = sb.type.baseHp + (sb.level - 1) * sb.type.hpPerLv; sb.hp = sb.maxHp
                                 saveProgress(); SoundSynth.build(); burst(sb.gx + 0.5f, sb.gy + 0.5f, tierColor(sb.level), 18)
-                                shockwaves.add(Shockwave(sb.gx + 0.5f, sb.gy + 0.5f, 2.2f, tierColor(sb.level), 0f))
+                                shockwaves.add(Shockwave(sb.gx + 0.5f, sb.gy + 0.5f, tierColor(sb.level), 0f, 2.2f))
+                                floatPopups.add(FloatPopup(sb.gx + 0.5f, sb.gy + 0.1f, "Lv.${sb.level} ${tierName(sb.level)}", tierColor(sb.level), 1.6f, 1.6f))
                                 showToast("${sb.type.displayName} Lv.${sb.level}")
                                 narrate("ဦးပေါ်ဦး", "${sb.type.displayName} အဆင့် ${sb.level} (${tierName(sb.level)}) သို့ မြှင့်တင်ပြီးပါပြီ! ရွှေပြည်တော် ပိုမိုခိုင်ခံ့လာပါပြီ။", 4.5f, null)
                             } else showToast("ရွှေမလုံလောက်ပါ / အမြင့်ဆုံးအဆင့်")
@@ -2712,7 +2775,9 @@ class GameView(
                 if (villageBuildings.none { it.gx == tx && it.gy == ty }) {
                     val t = placingType!!; gold -= t.cost
                     villageBuildings.add(makeBuilding(t, tx, ty, 1))
-                    placingType = null; saveProgress(); SoundSynth.build(); burst(tx + 0.5f, ty + 0.5f, Color.YELLOW, 10)
+                    placingType = null; saveProgress(); SoundSynth.build(); burst(tx + 0.5f, ty + 0.5f, Color.YELLOW, 12)
+                    shockwaves.add(Shockwave(tx + 0.5f, ty + 0.5f, Color.rgb(255, 224, 90), 0f, 1.85f))
+                    floatPopups.add(FloatPopup(tx + 0.5f, ty + 0.2f, "+${t.displayName}", Color.rgb(255, 232, 118), 1.5f, 1.5f))
                     showToast("${t.displayName} ဆောက်လုပ်ပြီး")
                     narrate("ဦးပေါ်ဦး", "${t.displayName} အသစ်ကို အောင်မြင်စွာ တည်ဆောက်ပြီးပါပြီ အရှင်!", 3.8f, null)
                 }
@@ -2761,7 +2826,8 @@ class GameView(
                 val tLv = troopLevels[selectedTroop] ?: 1
                 val lvHp = selectedTroop.hp * (1f + (tLv - 1) * 0.22f)
                 units.add(TroopUnit(uid++, selectedTroop, gx.coerceIn(0f, grid.toFloat()), gy.coerceIn(0f, grid.toFloat()), hp = lvHp, maxHp = lvHp, level = tLv))
-                burst(gx, gy, Color.YELLOW, 6)
+                burst(gx, gy, tierColor(tLv), 7)
+                shockwaves.add(Shockwave(gx.coerceIn(0f, grid.toFloat()), gy.coerceIn(0f, grid.toFloat()), tierColor(tLv), 0f, 1.05f))
                 when (selectedTroop) {
                     TroopType.ELEPHANT -> { SoundSynth.elephant(); narrate("ဦးပေါ်ဦး", "မဟာဆင်တပ်ကြီး ချီတက်ပြီ!", 3.2f, R.raw.vo_elephant) }
                     TroopType.NGATETPYA -> { SoundSynth.tap(); narrate("ငတက်ပြား", "ငတက်ပြား ရတနာသွားသိမ်းတော့မယ်!", 3.0f, R.raw.vo_ngatetpya) }
