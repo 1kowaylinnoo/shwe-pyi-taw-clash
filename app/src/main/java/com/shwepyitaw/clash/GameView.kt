@@ -294,10 +294,14 @@ class GameView(
     private val icMapFlagpole by lazy { loadIcon(R.drawable.ic_map_flagpole) }
     private val icMapFountain by lazy { loadIcon(R.drawable.ic_map_fountain) }
 
-    private fun totalArmyPower(): Int = TroopType.values().sumOf { t ->
-        val cnt = armyCounts[t] ?: 0
-        val lv = troopLevels[t] ?: 1
-        (cnt * (t.dps + t.hp * 0.15f) * (1f + (lv - 1) * 0.22f)).toInt()
+    private fun totalArmyPower(): Int {
+        var total = 0
+        for (t in TroopType.values()) {
+            val cnt = armyCounts[t] ?: 0
+            val lv = troopLevels[t] ?: 1
+            total += (cnt * (t.dmg + t.hp * 0.15f) * (1f + (lv - 1) * 0.22f)).toInt()
+        }
+        return total
     }
 
     // Pure color-tint armor/architecture evolution filters (Level 1 -> Level 5)
