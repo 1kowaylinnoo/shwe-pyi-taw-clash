@@ -38,6 +38,7 @@ class GameView(
     private var introProgress = 0f
     private var introTipIdx = 0
     private var introReady = false
+    private var introFade = 0f
     private val introTips = listOf(
         "ရွှေတွင်းနှင့် စပါးခင်းများကို ၄၅ စက္ကန့်တိုင်း စုဆောင်းနိုင်ပါသည်",
         "ဆေးဆရာသည် ဒဏ်ရာရ စစ်သည်များကို အလိုအလျောက် ပြန်ကုပေးသည်",
@@ -81,7 +82,8 @@ class GameView(
         context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
-                zoom = (zoom * detector.scaleFactor).coerceIn(0.62f, 2.35f)
+                val minZ = if (mode == "village") 1.25f else 1.02f
+                zoom = (zoom * detector.scaleFactor).coerceIn(minZ, 2.85f)
                 recalcCamera()
                 return true
             }
@@ -180,7 +182,25 @@ class GameView(
         Villager(10.8f, 8.2f, 6.2f, 8.6f, 0.68f, 2.5f, Color.rgb(218, 162, 34)),
         Villager(8.2f, 11.2f, 8.8f, 6.0f, 0.60f, 3.7f, Color.rgb(66, 98, 164)),
         Villager(5.2f, 9.2f, 10.2f, 9.4f, 0.58f, 4.9f, Color.rgb(156, 68, 126)),
-        Villager(12.2f, 8.8f, 7.6f, 11.8f, 0.66f, 5.4f, Color.rgb(228, 118, 38))
+        Villager(12.2f, 8.8f, 7.6f, 11.8f, 0.66f, 5.4f, Color.rgb(228, 118, 38)),
+        Villager(7.4f, 7.8f, 9.8f, 9.2f, 0.62f, 6.1f, Color.rgb(218, 92, 24)),
+        Villager(9.6f, 12.6f, 7.2f, 8.4f, 0.70f, 7.0f, Color.rgb(42, 162, 152))
+    )
+    private data class Butterfly(var gx: Float, var gy: Float, val phase: Float, val speed: Float, val rad: Float)
+    private val butterflies = listOf(
+        Butterfly(3.8f, 5.2f, 0.0f, 0.85f, 1.4f),
+        Butterfly(13.6f, 4.8f, 1.4f, 0.92f, 1.2f),
+        Butterfly(4.2f, 12.8f, 2.8f, 0.78f, 1.5f),
+        Butterfly(13.8f, 13.4f, 4.1f, 0.88f, 1.3f),
+        Butterfly(9.4f, 3.6f, 5.0f, 0.96f, 1.1f),
+        Butterfly(6.4f, 14.2f, 5.9f, 0.82f, 1.2f)
+    )
+    private data class SkyBird(var x: Float, val yFrac: Float, val speed: Float, val phase: Float, val scale: Float)
+    private val skyBirds = listOf(
+        SkyBird(120f, 0.16f, 64f, 0.0f, 1.0f),
+        SkyBird(420f, 0.22f, 52f, 1.8f, 0.82f),
+        SkyBird(880f, 0.12f, 72f, 3.2f, 0.92f),
+        SkyBird(1340f, 0.28f, 58f, 4.7f, 0.76f)
     )
     private data class DecoProp(val gx: Int, val gy: Int, val kind: Int, val phase: Float)
     private val meadowDeco: List<DecoProp> = buildList {
@@ -260,6 +280,13 @@ class GameView(
     private val icEvoHelmetCrest by lazy { loadIcon(R.drawable.ic_evo_helmet_crest) }
     private val icCompass by lazy { loadIcon(R.drawable.ic_map_compass) }
     private val icBoat by lazy { loadIcon(R.drawable.ic_map_boat) }
+    private val icMapWaterfall by lazy { loadIcon(R.drawable.ic_map_waterfall) }
+    private val icMapLantern by lazy { loadIcon(R.drawable.ic_map_lantern) }
+    private val icMapButterfly by lazy { loadIcon(R.drawable.ic_map_butterfly) }
+    private val icMapTrader by lazy { loadIcon(R.drawable.ic_map_trader) }
+    private val icMapStatue by lazy { loadIcon(R.drawable.ic_map_statue) }
+    private val icMapShrine by lazy { loadIcon(R.drawable.ic_map_shrine) }
+    private val icMapRockCluster by lazy { loadIcon(R.drawable.ic_map_rock_cluster) }
 
     // Pure color-tint armor/architecture evolution filters (Level 1 -> Level 5)
     private val lvTintFilters = arrayOf(
@@ -540,6 +567,20 @@ class GameView(
         }
     }
 
+    private fun enterVillageFromIntro() {
+        if (mode != "intro") return
+        introReady = true
+        introFade = 1f
+        mode = "village"
+        voice.playBgm(R.raw.bgm_village)
+        SoundSynth.gong()
+        if (!storySeen) {
+            openStoryCutscene(StoryData.PROLOGUE, afterAction = "close", isPrologue = true)
+        } else {
+            narrate("ဦးပေါ်ဦး", "ရွှေပြည်တော်မှ ကြိုဆိုပါတယ် အရှင်! ရွှေနန်းတော်ကို တည်ဆောက်ပြီး တပ်တော်ကို ပြင်ဆင်တော်မူပါ။", 5.2f, null)
+        }
+    }
+
     private fun narrate(speaker: String, text: String, duration: Float = 5.0f, clipResId: Int? = null) {
         narratorSpeaker = speaker
         narratorText = text
@@ -663,8 +704,15 @@ class GameView(
         val usableW = viewW * 0.92f
         val usableH = (viewH - 120f) * 0.94f
         val baseTW = min(usableW / grid, (usableH / grid) * 2f).coerceAtLeast(36f)
+        val minZ = if (mode == "village") 1.25f else 1.02f
+        if (zoom < minZ) zoom = minZ
+        if (zoom > 2.85f) zoom = 2.85f
         tileW = baseTW * zoom
         tileH = tileW / 2f
+        val maxPanX = max(viewW * 0.14f, (zoom - minZ) * viewW * 0.62f + viewW * 0.18f)
+        val maxPanY = max(viewH * 0.14f, (zoom - minZ) * viewH * 0.58f + viewH * 0.18f)
+        panX = panX.coerceIn(-maxPanX, maxPanX)
+        panY = panY.coerceIn(-maxPanY, maxPanY)
         originX = viewW / 2f + panX
         originY = (viewH - grid * tileH) / 2f + panY
     }
@@ -726,6 +774,10 @@ class GameView(
     private fun update(rawDt: Float) {
         animTime += rawDt
         cloudOffset = (cloudOffset + rawDt * 18f) % (viewW + 500f)
+        for (bird in skyBirds) {
+            bird.x += bird.speed * rawDt
+            if (bird.x > viewW + 120f) bird.x = -120f
+        }
         if (toastTimer > 0f) toastTimer -= rawDt
         if (narratorTimer > 0f) narratorTimer -= rawDt
         if (shakeTime > 0f) shakeTime = max(0f, shakeTime - rawDt)
@@ -742,10 +794,13 @@ class GameView(
 
         val dt = if (mode == "battle" || mode == "defend") rawDt * battleSpeed else rawDt
 
+        if (introFade > 0f) introFade = max(0f, introFade - rawDt * 1.9f)
         if (mode == "intro") {
-            introProgress = min(1f, introProgress + rawDt * 0.42f)
+            introProgress = min(1f, introProgress + rawDt * 0.46f)
             introTipIdx = ((animTime * 0.45f).toInt()) % introTips.size
-            if (introProgress >= 1f) introReady = true
+            if (introProgress >= 1f) {
+                enterVillageFromIntro()
+            }
             return
         }
         if (mode == "village") {
@@ -1540,28 +1595,23 @@ class GameView(
             c.drawText("Shwe Pyi Taw Clash", viewW / 2f, viewH * 0.65f, textPaint)
             textPaint.textSize = 24f; textPaint.color = Color.rgb(220, 248, 232)
             c.drawText("Offline Myanmar Strategy • ရွှေပြည်တော် ရာဇဝင်", viewW / 2f, viewH * 0.71f, textPaint)
-            // CoC golden loading bar or glowing START button
-            if (!introReady) {
-                val bw = min(viewW * 0.62f, 680f); val bh = 36f
-                val bx = (viewW - bw) / 2f; val by = viewH * 0.79f
-                paint.color = Color.argb(235, 22, 14, 8)
-                c.drawRoundRect(bx, by, bx + bw, by + bh, 18f, 18f, paint)
-                val fw = (bw - 8f) * introProgress.coerceIn(0f, 1f)
-                if (fw > 4f) {
-                    paint.color = Color.rgb(232, 168, 18)
-                    c.drawRoundRect(bx + 4f, by + 4f, bx + 4f + fw, by + bh - 4f, 14f, 14f, paint)
-                    paint.color = Color.rgb(255, 232, 118)
-                    c.drawRoundRect(bx + 6f, by + 6f, bx + 2f + fw, by + bh * 0.48f, 10f, 10f, paint)
-                }
-                strokePaint.color = Color.rgb(255, 212, 86); strokePaint.strokeWidth = 3f
-                c.drawRoundRect(bx, by, bx + bw, by + bh, 18f, 18f, strokePaint)
-                textPaint.textSize = 20f; textPaint.color = Color.WHITE
-                c.drawText("${(introProgress * 100).toInt()}%", viewW / 2f, by + 25f, textPaint)
-            } else {
-                val btnW = 320f; val btnH = 74f
-                val pulse = sin(animTime * 5f) * 3f
-                drawTextButton(c, (viewW - btnW) / 2f - pulse, viewH * 0.77f - pulse / 2f, btnW + pulse * 2f, btnH + pulse, Color.rgb(218, 148, 22), "ကစားမည် (START)")
+            // Authentic CoC golden auto-loading bar (enters village immediately at 100%)
+            val bw = min(viewW * 0.62f, 680f); val bh = 38f
+            val bx = (viewW - bw) / 2f; val by = viewH * 0.79f
+            paint.color = Color.argb(235, 22, 14, 8)
+            c.drawRoundRect(bx, by, bx + bw, by + bh, 19f, 19f, paint)
+            val fw = (bw - 8f) * introProgress.coerceIn(0f, 1f)
+            if (fw > 4f) {
+                paint.color = Color.rgb(232, 168, 18)
+                c.drawRoundRect(bx + 4f, by + 4f, bx + 4f + fw, by + bh - 4f, 15f, 15f, paint)
+                paint.color = Color.rgb(255, 232, 118)
+                c.drawRoundRect(bx + 6f, by + 6f, bx + 2f + fw, by + bh * 0.48f, 10f, 10f, paint)
             }
+            strokePaint.color = Color.rgb(255, 212, 86); strokePaint.strokeWidth = 3f
+            c.drawRoundRect(bx, by, bx + bw, by + bh, 19f, 19f, strokePaint)
+            textPaint.textSize = 20f; textPaint.color = Color.WHITE
+            val pctText = if (introProgress >= 0.99f) "ရွှေပြည်တော်သို့ ဝင်ရောက်နေပါသည်..." else "Loading... ${(introProgress * 100).toInt()}%"
+            c.drawText(pctText, viewW / 2f, by + 26f, textPaint)
             textPaint.textSize = 20f; textPaint.color = Color.rgb(255, 240, 192)
             c.drawText(introTips[introTipIdx], viewW / 2f, viewH * 0.91f, textPaint)
             c.restore()
@@ -1582,12 +1632,24 @@ class GameView(
         val mb = gridToScreen(grid + moatPad, grid + moatPad); val ml = gridToScreen(-moatPad, grid + moatPad)
         strokePaint.color = Color.argb(155, 36, 162, 194); strokePaint.strokeWidth = tileW * 1.45f
         c.drawPath(Path().apply { moveTo(mt.first, mt.second); lineTo(mr.first, mr.second); lineTo(mb.first, mb.second); lineTo(ml.first, ml.second); close() }, strokePaint)
-        // Animated white shoreline foam ripples
-        strokePaint.color = Color.argb(95, 224, 252, 255); strokePaint.strokeWidth = 6f + wave * 0.4f
+        // Outer deep sea shimmer ring
+        strokePaint.color = Color.argb(72, 16, 118, 156); strokePaint.strokeWidth = tileW * 2.4f
+        val dPad = moatPad + 1.2f
+        val dt0 = gridToScreen(-dPad, -dPad); val dr0 = gridToScreen(grid + dPad, -dPad)
+        val db0 = gridToScreen(grid + dPad, grid + dPad); val dl0 = gridToScreen(-dPad, grid + dPad)
+        c.drawPath(Path().apply { moveTo(dt0.first, dt0.second); lineTo(dr0.first, dr0.second); lineTo(db0.first, db0.second); lineTo(dl0.first, dl0.second); close() }, strokePaint)
+
+        // Double animated white shoreline foam ripples
+        strokePaint.color = Color.argb(115, 224, 252, 255); strokePaint.strokeWidth = 6f + wave * 0.45f
         val fPad = 1.55f + sin(animTime * 1.8f) * 0.08f
         val ft = gridToScreen(-fPad, -fPad); val fr = gridToScreen(grid + fPad, -fPad)
         val fb = gridToScreen(grid + fPad, grid + fPad); val fl = gridToScreen(-fPad, grid + fPad)
         c.drawPath(Path().apply { moveTo(ft.first, ft.second); lineTo(fr.first, fr.second); lineTo(fb.first, fb.second); lineTo(fl.first, fl.second); close() }, strokePaint)
+        strokePaint.color = Color.argb(65, 232, 254, 255); strokePaint.strokeWidth = 3.5f
+        val fPad2 = 2.05f + cos(animTime * 1.5f) * 0.12f
+        val ft2 = gridToScreen(-fPad2, -fPad2); val fr2 = gridToScreen(grid + fPad2, -fPad2)
+        val fb2 = gridToScreen(grid + fPad2, grid + fPad2); val fl2 = gridToScreen(-fPad2, grid + fPad2)
+        c.drawPath(Path().apply { moveTo(ft2.first, ft2.second); lineTo(fr2.first, fr2.second); lineTo(fb2.first, fb2.second); lineTo(fl2.first, fl2.second); close() }, strokePaint)
 
         // Warm golden sandy beach shelf under grass plateau
         val sandPad = 1.05f
@@ -1596,25 +1658,49 @@ class GameView(
         paint.style = Paint.Style.FILL; paint.color = Color.rgb(218, 188, 126)
         c.drawPath(Path().apply { moveTo(st.first, st.second); lineTo(sr.first, sr.second); lineTo(sb.first, sb.second); lineTo(sl.first, sl.second); close() }, paint)
 
-        // Layered rocky earth cliff embankment depth
-        val cliffH = tileW * 0.50f
+        // Layered rocky earth cliff embankment depth with carved rock strata
+        val cliffH = tileW * 0.56f
         paint.color = Color.rgb(122, 82, 46)
         c.drawPath(Path().apply { moveTo(sl.first, sl.second); lineTo(sb.first, sb.second); lineTo(sb.first, sb.second + cliffH); lineTo(sl.first, sl.second + cliffH); close() }, paint)
         paint.color = Color.rgb(86, 54, 28)
         c.drawPath(Path().apply { moveTo(sr.first, sr.second); lineTo(sb.first, sb.second); lineTo(sb.first, sb.second + cliffH); lineTo(sr.first, sr.second + cliffH); close() }, paint)
+        // Strata bands along cliff face
+        strokePaint.color = Color.argb(95, 168, 122, 74); strokePaint.strokeWidth = 3f
+        c.drawLine(sl.first, sl.second + cliffH * 0.36f, sb.first, sb.second + cliffH * 0.36f, strokePaint)
+        c.drawLine(sl.first, sl.second + cliffH * 0.68f, sb.first, sb.second + cliffH * 0.68f, strokePaint)
+        strokePaint.color = Color.argb(85, 58, 36, 18)
+        c.drawLine(sr.first, sr.second + cliffH * 0.36f, sb.first, sb.second + cliffH * 0.36f, strokePaint)
+        c.drawLine(sr.first, sr.second + cliffH * 0.68f, sb.first, sb.second + cliffH * 0.68f, strokePaint)
         // Dark green grass overhang lip
-        strokePaint.color = Color.rgb(66, 134, 46); strokePaint.strokeWidth = 7f
+        strokePaint.color = Color.rgb(66, 134, 46); strokePaint.strokeWidth = 8f
         c.drawLine(sl.first, sl.second, sb.first, sb.second, strokePaint)
         c.drawLine(sr.first, sr.second, sb.first, sb.second, strokePaint)
 
-        // CoC wooden harbor pier & gently bobbing Myanmar royal boat (bottom-left shore)
+        // Cascading mountain cliff waterfall plunging into the moat + animated mist
+        val (wfX, wfY) = gridToScreen(11.5f, grid + 1.02f)
+        drawIconAnimated(c, icMapWaterfall, wfX, wfY + cliffH * 0.56f, tileW * 0.92f, 1f, 0f)
+        val mistR = 14f + sin(animTime * 4.5f) * 4f
+        paint.style = Paint.Style.FILL; paint.color = Color.argb(110, 232, 252, 255)
+        c.drawOval(wfX - mistR * 1.6f, wfY + cliffH * 0.88f, wfX + mistR * 1.6f, wfY + cliffH * 1.24f, paint)
+
+        // CoC wooden harbor pier, Trader tent pavilion & animated Myanmar royal boat with water wake
         val (dockX, dockY) = gridToScreen(4.5f, grid + 1.45f)
+        val (trX, trY) = gridToScreen(3.3f, grid + 0.52f)
+        drawIcon(c, icMapTrader, trX, trY - 12f, tileW * 0.96f)
+        // Pier pilings & planks
+        paint.color = Color.rgb(92, 52, 22)
+        c.drawRect(dockX - 28f, dockY + 8f, dockX - 20f, dockY + 28f, paint)
+        c.drawRect(dockX + 20f, dockY + 8f, dockX + 28f, dockY + 28f, paint)
         paint.color = Color.rgb(122, 74, 34)
-        c.drawRoundRect(dockX - 28f, dockY - 14f, dockX + 28f, dockY + 18f, 6f, 6f, paint)
+        c.drawRoundRect(dockX - 34f, dockY - 16f, dockX + 34f, dockY + 18f, 6f, 6f, paint)
         strokePaint.color = Color.rgb(66, 36, 14); strokePaint.strokeWidth = 2.5f
-        c.drawLine(dockX - 24f, dockY - 4f, dockX + 24f, dockY - 4f, strokePaint)
-        c.drawLine(dockX - 24f, dockY + 6f, dockX + 24f, dockY + 6f, strokePaint)
-        drawIcon(c, icBoat, dockX - 38f, dockY + 26f + sin(animTime * 2.1f) * 4f, tileW * 1.15f)
+        c.drawLine(dockX - 30f, dockY - 6f, dockX + 30f, dockY - 6f, strokePaint)
+        c.drawLine(dockX - 30f, dockY + 4f, dockX + 30f, dockY + 4f, strokePaint)
+        c.drawLine(dockX - 30f, dockY + 12f, dockX + 30f, dockY + 12f, strokePaint)
+        val wakeR = tileW * (0.48f + sin(animTime * 2.6f) * 0.08f)
+        strokePaint.color = Color.argb(95, 224, 252, 255); strokePaint.strokeWidth = 2.8f
+        c.drawOval(dockX - 38f - wakeR, dockY + 34f - wakeR * 0.35f, dockX - 38f + wakeR, dockY + 34f + wakeR * 0.35f, strokePaint)
+        drawIconAnimated(c, icBoat, dockX - 38f, dockY + 24f + sin(animTime * 2.1f) * 4.5f, tileW * 1.18f, 1f, sin(animTime * 1.6f) * 4f)
 
         lotuses.filter { it.gx + it.gy < grid }.forEach { drawLotus(c, it) }
 
@@ -1665,6 +1751,31 @@ class GameView(
                 }
             }
         }
+        // Royal central plaza Chinthe guardian statues & glowing golden Myanmar lanterns
+        val lanternSpots = listOf(7.1f to 7.1f, 9.9f to 7.1f, 7.1f to 9.9f, 9.9f to 9.9f)
+        lanternSpots.forEachIndexed { idx, (lx, ly) ->
+            val (lpx, lpy) = gridToScreen(lx, ly)
+            val lGlow = 1f + sin(animTime * 5.2f + idx * 1.3f) * 0.14f
+            paint.style = Paint.Style.FILL; paint.color = Color.argb(62, 255, 214, 72)
+            c.drawCircle(lpx, lpy - 18f, 22f * lGlow, paint)
+            drawIcon(c, icMapLantern, lpx, lpy - 14f, tileW * 0.56f)
+        }
+        val (st1x, st1y) = gridToScreen(6.5f, 9.5f)
+        val (st2x, st2y) = gridToScreen(10.5f, 9.5f)
+        drawIcon(c, icMapStatue, st1x, st1y - 10f, tileW * 0.62f)
+        drawIcon(c, icMapStatue, st2x, st2y - 10f, tileW * 0.62f)
+
+        // Northern guardian spirit shrine & outer corner sea rock formations
+        val (shX, shY) = gridToScreen(8.5f, -0.45f)
+        paint.style = Paint.Style.FILL; paint.color = Color.argb(56, 255, 224, 96)
+        c.drawCircle(shX, shY - 16f, 26f + sin(animTime * 3.2f) * 4f, paint)
+        drawIcon(c, icMapShrine, shX, shY - 12f, tileW * 0.72f)
+        val rockSpots = listOf(-1.6f to 2.2f, grid + 1.55f to 3.4f, 1.8f to grid + 1.65f, grid + 1.4f to grid + 1.25f)
+        rockSpots.forEach { (rx, ry) ->
+            val (rpx, rpy) = gridToScreen(rx, ry)
+            drawIcon(c, icMapRockCluster, rpx, rpy, tileW * 0.88f)
+        }
+
         // Warm glowing fortress corner torches
         val torchSpots = listOf(2.5f to 2.5f, 15.5f to 2.5f, 2.5f to 15.5f, 15.5f to 15.5f)
         torchSpots.forEachIndexed { idx, (tx, ty) ->
@@ -1700,10 +1811,51 @@ class GameView(
         forestRing.filter { it.gx + it.gy >= grid }.forEach { drawTree(c, it) }
         lotuses.filter { it.gx + it.gy >= grid }.forEach { drawLotus(c, it) }
 
-        // Soft drifting cloud shadow across meadow
+        // Fluttering golden meadow butterflies with animated wing-flap scaling
+        butterflies.forEach { bf ->
+            val bgx = bf.gx + cos(animTime * bf.speed + bf.phase) * bf.rad
+            val bgy = bf.gy + sin(animTime * bf.speed * 1.4f + bf.phase) * (bf.rad * 0.7f)
+            val (bx, by) = gridToScreen(bgx, bgy)
+            val flapX = 0.45f + abs(sin(animTime * 11f + bf.phase)) * 0.65f
+            val lift = 20f + sin(animTime * 4.2f + bf.phase) * 8f
+            c.save()
+            c.translate(bx, by - lift)
+            c.scale(flapX, 1f)
+            drawIcon(c, icMapButterfly, 0f, 0f, 22f)
+            c.restore()
+        }
+
+        // Drifting golden pollen / firefly motes
+        paint.style = Paint.Style.FILL
+        for (i in 0 until 14) {
+            val fx = ((i * 197 + animTime * (12f + i * 2f)) % (viewW - 40f)) + 20f
+            val fy = viewH * (0.24f + ((i * 73) % 58) / 100f) + sin(animTime * 2.2f + i) * 14f
+            val fa = (75 + sin(animTime * 3.8f + i * 1.7f) * 65).toInt().coerceIn(20, 160)
+            paint.color = Color.argb(fa, 255, 236, 128)
+            c.drawCircle(fx, fy, 2.8f + (i % 3) * 0.8f, paint)
+        }
+
+        // Soaring white coastal birds across sky
+        strokePaint.strokeCap = Paint.Cap.ROUND
+        skyBirds.forEach { bird ->
+            val by = viewH * bird.yFrac + sin(animTime * 2.1f + bird.phase) * 12f
+            val wing = sin(animTime * 7.5f + bird.phase) * 7f * bird.scale
+            val bs = 14f * bird.scale
+            strokePaint.color = Color.argb(215, 255, 252, 236); strokePaint.strokeWidth = 3f
+            c.drawLine(bird.x - bs, by - wing, bird.x, by, strokePaint)
+            c.drawLine(bird.x, by, bird.x + bs, by - wing, strokePaint)
+        }
+
+        // Soft drifting cloud shadow & diagonal warm sunbeams across meadow
         paint.style = Paint.Style.FILL; paint.color = Color.argb(20, 255, 255, 240)
         c.drawOval(cloudOffset - 220f, viewH * 0.14f, cloudOffset + 120f, viewH * 0.28f, paint)
         c.drawOval(cloudOffset - 560f, viewH * 0.56f, cloudOffset - 180f, viewH * 0.72f, paint)
+        paint.color = Color.argb(14, 255, 242, 168)
+        val beamShift = (animTime * 14f) % viewW
+        c.drawPath(Path().apply {
+            moveTo(beamShift - 140f, 0f); lineTo(beamShift + 80f, 0f)
+            lineTo(beamShift + 380f, viewH); lineTo(beamShift + 120f, viewH); close()
+        }, paint)
 
         projectiles.forEach { pr ->
             val (sx, sy) = gridToScreen(pr.sx, pr.sy); val (tx, ty) = gridToScreen(pr.tx, pr.ty)
@@ -2269,12 +2421,7 @@ class GameView(
 
     private fun handleTapLocked(x: Float, y: Float): Boolean {
         if (mode == "intro") {
-            mode = "village"
-            voice.playBgm(R.raw.bgm_village)
-            SoundSynth.tap()
-            if (!storySeen) {
-                openStoryCutscene(StoryData.PROLOGUE, afterAction = "close", isPrologue = true)
-            }
+            enterVillageFromIntro()
             return true
         }
         if (modal != null) {
@@ -2367,6 +2514,7 @@ class GameView(
                                 troopLevels[t] = lv + 1
                                 SoundSynth.build(); saveProgress()
                                 showToast("${t.displayName} Lv.${lv + 1} သို့ မြှင့်တင်ပြီး!")
+                                narrate("ဦးပေါ်ဦး", "${t.displayName} အဆင့် ${lv + 1} (${tierName(lv + 1)}) သို့ မြင့်တက်ပြီး စစ်အင်အား ပိုမိုတောင့်တင်းလာပါပြီ!", 4.2f, null)
                             } else {
                                 showToast("ရွှေ $upCost လိုအပ်ပါသည်")
                             }
@@ -2470,6 +2618,7 @@ class GameView(
                                 sb.maxHp = sb.type.baseHp + (sb.level - 1) * sb.type.hpPerLv; sb.hp = sb.maxHp
                                 saveProgress(); SoundSynth.build(); burst(sb.gx + 0.5f, sb.gy + 0.5f, Color.YELLOW, 14)
                                 showToast("${sb.type.displayName} Lv.${sb.level}")
+                                narrate("ဦးပေါ်ဦး", "${sb.type.displayName} အဆင့် ${sb.level} (${tierName(sb.level)}) သို့ မြှင့်တင်ပြီးပါပြီ! ရွှေပြည်တော် ပိုမိုခိုင်ခံ့လာပါပြီ။", 4.5f, null)
                             } else showToast("ရွှေမလုံလောက်ပါ / အမြင့်ဆုံးအဆင့်")
                         }
                         x < sx + 394f -> { movingBuildingId = sb.id; showToast("ရွှေ့မည့်နေရာကို တို့ပါ") }
@@ -2512,6 +2661,7 @@ class GameView(
                     if (sum > 0f) {
                         saveProgress(); SoundSynth.coin()
                         showToast("+${sum.toInt()} စုဆောင်းပြီး (နောက်တစ်ကြိမ် 45s စောင့်ပါ)")
+                        narrate("ရာဇဝင်ပြောသူ", "ရွှေနဲ့ ဆန်ရိက္ခာ ${sum.toInt()} စုဆောင်းသိမ်းဆည်းပြီးပါပြီ အရှင်!", 3.6f, null)
                     } else if (minWait < 900f) {
                         showToast("အသင့်မဖြစ်သေးပါ • နောက် ${minWait.toInt()}s စောင့်ပါ")
                     }
@@ -2546,6 +2696,7 @@ class GameView(
                     villageBuildings.add(makeBuilding(t, tx, ty, 1))
                     placingType = null; saveProgress(); SoundSynth.build(); burst(tx + 0.5f, ty + 0.5f, Color.YELLOW, 10)
                     showToast("${t.displayName} ဆောက်လုပ်ပြီး")
+                    narrate("ဦးပေါ်ဦး", "${t.displayName} အသစ်ကို အောင်မြင်စွာ တည်ဆောက်ပြီးပါပြီ အရှင်!", 3.8f, null)
                 }
                 return true
             }
@@ -2576,8 +2727,11 @@ class GameView(
                 when (selectedTroop) {
                     TroopType.ELEPHANT -> { SoundSynth.elephant(); narrate("ဦးပေါ်ဦး", "မဟာဆင်တပ်ကြီး ချီတက်ပြီ!", 3.2f, R.raw.vo_elephant) }
                     TroopType.NGATETPYA -> { SoundSynth.tap(); narrate("ငတက်ပြား", "ငတက်ပြား ရတနာသွားသိမ်းတော့မယ်!", 3.0f, R.raw.vo_ngatetpya) }
-                    TroopType.FIRECART -> SoundSynth.rocket()
-                    else -> SoundSynth.tap()
+                    TroopType.FIRECART -> { SoundSynth.rocket(); voice.speak("မီးရထားကြီး စတင်ပစ်လွှတ်ပြီ!", true) }
+                    TroopType.SWORDSMAN -> { SoundSynth.tap(); voice.speak("ဓားသမားများ ရှေ့တန်းမှ ချီတက်ကြ!", false) }
+                    TroopType.ARCHER -> { SoundSynth.tap(); voice.speak("လေးသမားများ ပစ်ခတ်ကြ!", false) }
+                    TroopType.SPEARMAN -> { SoundSynth.tap(); voice.speak("လှံသမားများ စစ်တန်းညီညာ ချီတက်ကြ!", false) }
+                    TroopType.HEALER -> { SoundSynth.tap(); voice.speak("နတ်သမီး သမားတော် ရဲဘော်တို့ကို ကုသပေးနေပါပြီ။", true) }
                 }
             } else {
                 showToast("ဤတပ်သား ကုန်သွားပါပြီ")
