@@ -252,8 +252,32 @@ class GameView(
     private val icEvoEmerald by lazy { loadIcon(R.drawable.ic_evo_emerald) }
     private val icEvoImperial by lazy { loadIcon(R.drawable.ic_evo_imperial) }
     private val icEvoBanner by lazy { loadIcon(R.drawable.ic_evo_banner) }
+    private val icEvoCrownLv5 by lazy { loadIcon(R.drawable.ic_evo_crown_lv5) }
+    private val icEvoHalo by lazy { loadIcon(R.drawable.ic_evo_halo) }
+    private val icEvoWings by lazy { loadIcon(R.drawable.ic_evo_wings) }
+    private val icEvoShieldTier by lazy { loadIcon(R.drawable.ic_evo_shield_tier) }
+    private val icEvoFlameOrb by lazy { loadIcon(R.drawable.ic_evo_flame_orb) }
+    private val icEvoHelmetCrest by lazy { loadIcon(R.drawable.ic_evo_helmet_crest) }
     private val icCompass by lazy { loadIcon(R.drawable.ic_map_compass) }
     private val icBoat by lazy { loadIcon(R.drawable.ic_map_boat) }
+
+    // Pure color-tint armor/architecture evolution filters (Level 1 -> Level 5)
+    private val lvTintFilters = arrayOf(
+        null, // Lv 1: Natural Wood/Bamboo
+        PorterDuffColorFilter(Color.argb(46, 170, 200, 232), PorterDuff.Mode.SRC_ATOP), // Lv 2: Steel/Silver
+        PorterDuffColorFilter(Color.argb(54, 255, 198, 42), PorterDuff.Mode.SRC_ATOP),  // Lv 3: Gilded Gold
+        PorterDuffColorFilter(Color.argb(52, 42, 212, 138), PorterDuff.Mode.SRC_ATOP),  // Lv 4: Royal Emerald
+        PorterDuffColorFilter(Color.argb(60, 240, 68, 48), PorterDuff.Mode.SRC_ATOP)    // Lv 5: Imperial Crimson-Gold
+    )
+    private fun tintForLevel(lv: Int): PorterDuffColorFilter? = lvTintFilters[(lv - 1).coerceIn(0, 4)]
+
+    private fun tierName(lv: Int): String = when {
+        lv >= 5 -> "ဧကရာဇ်"
+        lv == 4 -> "မြနန်း"
+        lv == 3 -> "ရွှေစင်"
+        lv == 2 -> "သံမဏိ"
+        else -> "သစ်သား"
+    }
 
     private fun evoIconForLevel(lv: Int): Drawable? = when {
         lv >= 5 -> icEvoImperial
@@ -448,13 +472,32 @@ class GameView(
                     strokePaint.color = Color.argb(110, 12, 8, 4)
                     strokePaint.strokeWidth = thick + 5f
                     c.drawLine(x1, y1 + 5f, x2, y2 + 5f, strokePaint)
-                    // Timber / gold reinforced CoC wall rail
-                    strokePaint.color = if (w.level >= 3) Color.rgb(186, 134, 48) else Color.rgb(142, 92, 42)
-                    strokePaint.strokeWidth = thick
+                    // CoC Level 1 -> 5 wall transformation (Bamboo -> Stone -> Gold -> Emerald -> Imperial Lava-Gold)
+                    val wallBodyCol = when {
+                        w.level >= 5 -> Color.rgb(148, 28, 24)
+                        w.level == 4 -> Color.rgb(22, 118, 86)
+                        w.level == 3 -> Color.rgb(186, 134, 48)
+                        w.level == 2 -> Color.rgb(112, 122, 136)
+                        else -> Color.rgb(142, 92, 42)
+                    }
+                    val wallTrimCol = when {
+                        w.level >= 5 -> Color.rgb(255, 208, 66)
+                        w.level == 4 -> Color.rgb(98, 248, 178)
+                        w.level == 3 -> Color.rgb(248, 214, 108)
+                        w.level == 2 -> Color.rgb(208, 220, 232)
+                        else -> Color.rgb(206, 152, 82)
+                    }
+                    strokePaint.color = wallBodyCol
+                    strokePaint.strokeWidth = thick + (w.level - 1) * 1.4f
                     c.drawLine(x1, y1 - 2f, x2, y2 - 2f, strokePaint)
-                    strokePaint.color = if (w.level >= 3) Color.rgb(248, 214, 108) else Color.rgb(206, 152, 82)
-                    strokePaint.strokeWidth = max(3f, thick * 0.34f)
-                    c.drawLine(x1, y1 - thick * 0.24f, x2, y2 - thick * 0.24f, strokePaint)
+                    strokePaint.color = wallTrimCol
+                    strokePaint.strokeWidth = max(3f, thick * (0.28f + w.level * 0.04f))
+                    c.drawLine(x1, y1 - thick * 0.22f, x2, y2 - thick * 0.22f, strokePaint)
+                    if (w.level >= 5) {
+                        strokePaint.color = Color.argb((160 + sin(animTime * 6f + w.id) * 70).toInt().coerceIn(80, 255), 255, 110, 32)
+                        strokePaint.strokeWidth = max(2.5f, thick * 0.20f)
+                        c.drawLine(x1, y1 + 2f, x2, y2 + 2f, strokePaint)
+                    }
                 }
             }
         }
@@ -1157,23 +1200,61 @@ class GameView(
                     c.drawOval(px - tileW * 0.54f * pulse, py - tileH * 0.38f * pulse, px + tileW * 0.54f * pulse, py + tileH * 0.52f * pulse, strokePaint)
                 }
             }
+            // Architectural plinth base upgrades with level (Stone -> Gold -> Emerald -> Imperial)
+            if (b.level >= 2 && b.type != BuildingType.WALL) {
+                val tc = tierColor(b.level)
+                val pw = tileW * (0.94f + b.level * 0.04f)
+                val ph = tileH * (0.94f + b.level * 0.04f)
+                drawDiamond(c, px, py + 4f, pw, ph, Color.argb(140, 32, 24, 18), tc, 2.5f + b.level * 0.6f)
+            }
+            // Spinning sacred golden halo behind Lv.4-5 Halls & Pagodas
+            if (b.level >= 4 && (b.type == BuildingType.HALL || b.type == BuildingType.PAGODA)) {
+                drawIconAnimated(c, icEvoHalo, px, py - tileW * 0.66f, tileW * (1.28f + b.level * 0.12f), 1f + sin(animTime * 2.6f) * 0.04f, animTime * 16f)
+            }
             val w = tileW * scaleMult * lvGrowth * (1f + b.recoil * 0.08f)
             val h = w * (bmp.height.toFloat() / bmp.width.toFloat().coerceAtLeast(1f))
             val footY = py + tileH * (if (b.type == BuildingType.WALL) 0.52f else 0.58f)
             dstRect.set(px - w / 2f, footY - h, px + w / 2f, footY)
-            sprPaint.colorFilter = if (b.hitFlash > 0.1f) hitFilter else null
+            sprPaint.colorFilter = if (b.hitFlash > 0.1f) hitFilter else tintForLevel(b.level)
             c.drawBitmap(bmp, null, dstRect, sprPaint)
             sprPaint.colorFilter = null
+
+            // Defense turret flame orbs (Lv.4-5 Cannons & Towers)
+            if (b.level >= 4 && (b.type == BuildingType.CANNON || b.type == BuildingType.TOWER)) {
+                val orbS = 22f + (b.level - 3) * 6f
+                drawIconAnimated(c, icEvoFlameOrb, px + tileW * 0.24f, py - tileW * 0.56f + sin(animTime * 5f + b.id) * 3f, orbS, 1f + sin(animTime * 7f) * 0.1f, 0f)
+                if (b.level >= 5) {
+                    drawIconAnimated(c, icEvoFlameOrb, px - tileW * 0.24f, py - tileW * 0.52f + cos(animTime * 5f + b.id) * 3f, orbS * 0.85f, 1f, 0f)
+                }
+            }
+            // Twin golden corner pillars on Lv.3+ resource & defense structures
+            if (b.level >= 3 && b.type != BuildingType.WALL && b.type != BuildingType.RICEFIELD) {
+                val colTop = tierColor(b.level)
+                paint.style = Paint.Style.FILL
+                paint.color = colTop
+                val pOffX = tileW * 0.36f
+                val pH = 14f + b.level * 3f
+                c.drawRoundRect(px - pOffX - 4f, py - pH, px - pOffX + 4f, py + 4f, 3f, 3f, paint)
+                c.drawRoundRect(px + pOffX - 4f, py - pH, px + pOffX + 4f, py + 4f, 3f, 3f, paint)
+                c.drawCircle(px - pOffX, py - pH - 2f, 5f, paint)
+                c.drawCircle(px + pOffX, py - pH - 2f, 5f, paint)
+            }
         }
         if (b.level >= 2 && b.type != BuildingType.WALL) {
             val evoIc = evoIconForLevel(b.level)
-            val bx = px + tileW * 0.36f; val by = py - tileW * (0.58f + (b.level - 1) * 0.04f)
+            val bx = px + tileW * 0.38f; val by = py - tileW * (0.58f + (b.level - 1) * 0.04f)
             if (b.level >= 3) {
                 val sway = sin(animTime * 4.2f + b.id) * 4f
                 drawIcon(c, icEvoBanner, px - tileW * 0.34f + sway, py - tileW * 0.72f, 28f + b.level * 2.5f)
             }
             if (b.level >= 5) {
-                drawIcon(c, icEvoImperial, px, py - tileW * 1.12f + sin(animTime * 3.0f + b.id) * 3f, 34f)
+                drawIconAnimated(c, icEvoCrownLv5, px, py - tileW * 1.15f + sin(animTime * 3.0f + b.id) * 3.5f, 40f, 1f + sin(animTime * 4f) * 0.06f, 0f)
+                // Orbiting imperial golden sparkles
+                val ox = cos(animTime * 2.8f + b.id) * tileW * 0.48f
+                val oy = sin(animTime * 2.8f + b.id) * tileH * 0.32f
+                paint.style = Paint.Style.FILL; paint.color = Color.rgb(255, 240, 140)
+                c.drawCircle(px + ox, py - tileW * 0.72f + oy, 4.2f, paint)
+                c.drawCircle(px - ox, py - tileW * 0.62f - oy, 3.6f, paint)
             }
             if (evoIc != null) {
                 drawIcon(c, evoIc, bx, by, 30f + b.level * 2f)
@@ -1273,14 +1354,62 @@ class GameView(
             c.rotate(walkTilt + swingTilt)
             c.scale(stretch * (if (u.facing < 0f) -1f else 1f), squash)
             val h = size * (bmp.height.toFloat() / bmp.width.toFloat().coerceAtLeast(1f))
+
+            // Behind-character evolution layers (wings, halo, fluttering warrior cape)
+            if (u.level >= 4 && u.type == TroopType.HEALER) {
+                drawIconAnimated(c, icEvoHalo, 0f, -h * 0.62f, size * 1.24f, 1f, animTime * 28f)
+            }
+            if (u.level >= 4 && (u.type == TroopType.NGATETPYA || u.type == TroopType.HEALER || u.type == TroopType.ELEPHANT)) {
+                val flap = sin(animTime * 6.5f + u.phase) * 0.08f
+                drawIconAnimated(c, icEvoWings, 0f, -h * 0.56f, size * 1.18f, 1f + flap, 0f)
+            }
+            if (u.level >= 3 && u.type != TroopType.FIRECART) {
+                val capeFlap = sin(animTime * 8f + u.phase) * 6f
+                paint.style = Paint.Style.FILL
+                paint.color = when {
+                    u.level >= 5 -> Color.argb(235, 212, 34, 34)
+                    u.level == 4 -> Color.argb(225, 26, 168, 112)
+                    else -> Color.argb(225, 218, 154, 24)
+                }
+                val cape = Path().apply {
+                    moveTo(-size * 0.14f, -h * 0.64f)
+                    lineTo(-size * 0.44f - capeFlap, -h * 0.16f)
+                    lineTo(-size * 0.12f - capeFlap * 0.6f, -h * 0.08f)
+                    lineTo(size * 0.06f, -h * 0.56f)
+                    close()
+                }
+                c.drawPath(cape, paint)
+            }
+
+            // Main character sprite tinted by evolution armor tier
             dstRect.set(-size / 2f, -h + size * 0.12f, size / 2f, size * 0.12f)
-            sprPaint.colorFilter = if (u.hitFlash > 0.1f) hitFilter else null
+            sprPaint.colorFilter = if (u.hitFlash > 0.1f) hitFilter else tintForLevel(u.level)
             c.drawBitmap(bmp, null, dstRect, sprPaint)
             sprPaint.colorFilter = null
+
+            // Front-attached character evolution gear (helmet crest, shield crest, fire orb, royal crown)
+            if (u.level >= 2 && u.type != TroopType.FIRECART && u.type != TroopType.ELEPHANT) {
+                drawIcon(c, icEvoHelmetCrest, 0f, -h * 0.86f, size * 0.42f)
+            }
+            if (u.level >= 3 && (u.type == TroopType.SWORDSMAN || u.type == TroopType.SPEARMAN || u.type == TroopType.ELEPHANT)) {
+                drawIcon(c, icEvoShieldTier, size * 0.24f, -h * 0.40f, size * 0.36f)
+            }
+            if (u.level >= 4 && u.type == TroopType.FIRECART) {
+                drawIconAnimated(c, icEvoFlameOrb, size * 0.18f, -h * 0.64f, size * 0.42f, 1f + sin(animTime * 8f) * 0.12f, 0f)
+            }
+            if (u.level >= 5) {
+                drawIcon(c, icEvoCrownLv5, 0f, -h * 1.02f, size * 0.46f)
+            }
             c.restore()
         }
+        if (u.level >= 5) {
+            val ox = cos(animTime * 4.5f + u.id) * size * 0.48f
+            val oy = sin(animTime * 4.5f + u.id) * size * 0.22f
+            paint.style = Paint.Style.FILL; paint.color = Color.rgb(255, 236, 120)
+            c.drawCircle(px + ox, py - bob - size * 0.55f + oy, 3.6f, paint)
+        }
         if (u.level >= 2) {
-            drawIcon(c, evoIconForLevel(u.level), px, py - bob - size * 1.06f, 20f + u.level * 1.5f)
+            drawIcon(c, evoIconForLevel(u.level), px + size * 0.36f, py - bob - size * 1.02f, 20f + u.level * 1.6f)
         }
         if (u.hp < u.maxHp) {
             val bw = max(32f, size * 0.72f); val bx = px - bw / 2f; val by = py - bob - size * 0.96f
@@ -1994,15 +2123,32 @@ class GameView(
                     c.drawRoundRect(bx, by, bx + colW, by + 262f, 22f, 22f, strokePaint)
                     val evoIc = evoIconForLevel(lv)
                     if (evoIc != null) drawIcon(c, evoIc, bx + colW - 22f, by + 24f, 30f)
-                    textPaint.color = tierColor(lv); textPaint.textSize = 18f
-                    c.drawText("Lv.$lv", bx + 28f, by + 28f, textPaint)
-                    troopSprites[t]?.let {
-                        val spS = min(colW - 20f, 102f)
-                        dstRect.set(bx + (colW - spS) / 2f, by + 34f, bx + (colW + spS) / 2f, by + 34f + spS)
-                        c.drawBitmap(it, null, dstRect, sprPaint)
+                    textPaint.color = tierColor(lv); textPaint.textSize = 16f
+                    c.drawText("Lv.$lv ${tierName(lv)}", bx + colW * 0.44f, by + 28f, textPaint)
+                    val cxCard = bx + colW / 2f
+                    val spS = min(colW - 20f, 100f)
+                    val cyCard = by + 36f + spS / 2f
+                    if (lv >= 4) {
+                        drawIconAnimated(c, icEvoHalo, cxCard, cyCard, spS * 1.12f, 1f, animTime * 18f)
+                        drawIcon(c, icEvoWings, cxCard, cyCard + 4f, spS * 1.06f)
                     }
-                    textPaint.color = Color.WHITE; textPaint.textSize = 19f
-                    c.drawText(t.displayName, bx + colW / 2f, by + 162f, textPaint)
+                    troopSprites[t]?.let {
+                        dstRect.set(cxCard - spS / 2f, by + 36f, cxCard + spS / 2f, by + 36f + spS)
+                        sprPaint.colorFilter = tintForLevel(lv)
+                        c.drawBitmap(it, null, dstRect, sprPaint)
+                        sprPaint.colorFilter = null
+                    }
+                    if (lv >= 2 && t != TroopType.FIRECART && t != TroopType.ELEPHANT) {
+                        drawIcon(c, icEvoHelmetCrest, cxCard, by + 40f, 28f)
+                    }
+                    if (lv >= 3 && (t == TroopType.SWORDSMAN || t == TroopType.SPEARMAN || t == TroopType.ELEPHANT)) {
+                        drawIcon(c, icEvoShieldTier, cxCard + 28f, cyCard + 12f, 28f)
+                    }
+                    if (lv >= 5) {
+                        drawIcon(c, icEvoCrownLv5, cxCard, by + 32f, 34f)
+                    }
+                    textPaint.color = Color.WHITE; textPaint.textSize = 18f
+                    c.drawText(t.displayName, cxCard, by + 162f, textPaint)
                     textPaint.color = Color.rgb(255, 228, 120); textPaint.textSize = 22f
                     c.drawText("x$cnt", bx + colW / 2f, by + 194f, textPaint)
                     drawIcon(c, icRice, bx + colW / 2f - 30f, by + 228f, 22f)
